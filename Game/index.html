@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NEON TOKYO</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2305060c'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='%23ff4f9a' font-family='sans-serif' font-weight='900'%3EN%3C/text%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="ui">
+      <div id="hud" class="hidden">
+        <div id="hud-status"><div id="hud-money"></div><div id="hud-heat"></div></div>
+        <div id="hud-objectives" class="hidden"></div>
+        <div id="crosshair"></div>
+      </div>
+      <div id="prompt" class="hidden"></div>
+      <div id="toasts"></div>
+      <div id="suspicion" class="hidden"></div>
+      <div id="dialogue" class="hidden interactive"></div>
+      <div id="reader" class="hidden interactive"></div>
+      <div id="debug" class="hidden"></div>
+
+      <div id="title" class="screen">
+        <div class="box">
+          <h1>NEON <span>TOKYO</span></h1>
+          <div class="jp">ネオン東京</div>
+          <p>Higashi-Kagerō, 2077. You have ¥20,000, a rented room, and rent due.<br />Vertical slice — “Cold Storage”.</p>
+          <div class="buttons">
+            <button id="btn-continue" class="hidden">Continue</button>
+            <button id="btn-new">New game</button>
+            <button id="btn-controls">Controls</button>
+          </div>
+          <div class="row">Graphics: <button id="btn-quality" style="min-width:120px;padding:6px 12px"></button></div>
+          <div id="loading">LOADING CITY…</div>
+        </div>
+      </div>
+
+      <div id="pause" class="screen hidden">
+        <div class="box">
+          <h1 style="font-size:56px">PAUSED</h1>
+          <div class="buttons">
+            <button id="btn-resume">Resume</button>
+            <button id="btn-journal">Journal</button>
+            <button id="btn-controls2">Controls</button>
+            <button id="btn-title">Quit to title</button>
+          </div>
+          <div class="row">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.1" /> <label><input id="invert" type="checkbox" /> Invert Y</label></div>
+        </div>
+      </div>
+
+      <div id="controls" class="screen hidden">
+        <div class="box">
+          <h1 style="font-size:48px">CONTROLS</h1>
+          <div class="keys">
+            <div><kbd>WASD</kbd> Move</div>
+            <div><kbd>Mouse</kbd> Look (click to capture)</div>
+            <div><kbd>Shift</kbd> Sprint (hold)</div>
+            <div><kbd>X</kbd> Walk (hold)</div>
+            <div><kbd>C</kbd> Crouch (toggle)</div>
+            <div><kbd>Space</kbd> Jump</div>
+            <div><kbd>E</kbd> Interact / hold to hack</div>
+            <div><kbd>1–4</kbd> Dialogue choice</div>
+            <div><kbd>J</kbd> Journal</div>
+            <div><kbd>R</kbd> Rain on/off</div>
+            <div><kbd>Esc</kbd> Pause</div>
+            <div><kbd>F3</kbd> Debug info</div>
+          </div>
+          <p>Gamepad: left stick move · right stick look · A jump · B crouch · X interact · L3 sprint · Y journal · Start pause</p>
+          <div class="buttons"><button id="btn-controls-back">Back</button></div>
+        </div>
+      </div>
+
+      <div id="journal" class="screen hidden">
+        <div class="box">
+          <h1 style="font-size:48px">JOURNAL</h1>
+          <div id="journal-body"></div>
+          <div class="buttons"><button id="btn-journal-back">Back</button></div>
+        </div>
+      </div>
+
+      <div id="slice-end" class="screen hidden">
+        <div class="box">
+          <h1 style="font-size:52px">END OF <span>SLICE</span></h1>
+          <p>You made it through your first night in Higashi-Kagerō.</p>
+          <table id="slice-summary"></table>
+          <div class="buttons">
+            <button id="btn-keep">Keep exploring</button>
+            <button id="btn-new2">New game (try another way)</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="fade"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,6 +1,12 @@
 # NEON TOKYO — Game Design Document
 
 > Converted from `NEON_TOKYO_GDD_v0_1.docx`. This Markdown copy is now the source of truth; edit it here.
+>
+> **Technology change (17 Dec 2026):** the game is now built for the browser with TypeScript +
+> Three.js instead of Unreal Engine 5 (see `Docs/PROJECT_NOTES.md`, "Engine"). Design sections
+> are unchanged. Unreal-specific advice in §10 and §13 is kept for reference; where it names an
+> Unreal feature, read it as the principle behind it (pinned versions, data-driven tuning, a
+> documented export preset, profiling before adding effects).
 
 Version 0.1  |  Concept & Pre-production  |  16 December 2026
 
@@ -15,7 +21,7 @@ Built with Unreal Engine 5 and Blender • PC-first • Solo-led production with
 | Project title | NEON TOKYO (working title) |
 | Document | Game Design Document (GDD), version 0.1 |
 | Status | Foundational concept; decisions remain open where marked |
-| Primary engine | Unreal Engine 5; exact minor version to be selected at project creation |
+| Primary engine | ~~Unreal Engine 5~~ → browser: TypeScript + Three.js (Vite); versions pinned in `Game/package.json` |
 | 3D production | Blender |
 | Initial platform | Windows PC; console feasibility considered in architecture |
 | Production model | Primarily solo developer, supported by AI tools and carefully scoped reusable systems |

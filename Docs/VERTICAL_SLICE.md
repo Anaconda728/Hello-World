@@ -1,8 +1,9 @@
 # Vertical slice — "Cold Storage"
 
 > Status: **design proposal v0.1**. This expands GDD §12 into something buildable. Names, the
-> district choice and all numbers are first-pass proposals; change them freely. The gameplay
-> tags used here already exist in `UnrealProject/NeonTokyo/Config/DefaultGameplayTags.ini`.
+> district choice and all numbers are first-pass proposals; change them freely. It is
+> implemented in `Game/` (tags in `src/content/tags.ts`, mission in `src/content/coldStorage.ts`,
+> layout in `src/world/level.ts`).
 
 ## Pitch (one paragraph)
 
@@ -43,17 +44,17 @@ interior each (apartment room, konbini floor, lockup unit), one alley loop.
 | # | Beat | Player does | Systems exercised | Flags / mission calls |
 |---|---|---|---|---|
 | 1 | Apartment | Wakes, inspects 2–3 objects (service photo, eviction notice), reads the job board on the terminal | Movement, interaction prompt, Inspect | `Flag.Slice.CheckedTerminal` |
-| 2 | Street | Walks down to the corner; rain, signage, one vending machine (buy a drink, ¥150) | Vendor interaction, money | `TrySpend(150)` |
-| 3 | Contact | Talks to Mori in the konbini; accepts the job | Contact interaction, mission start | `Flag.Slice.MetContact`, `StartMission(DA_Mission_ColdStorage)` |
+| 2 | Street | Walks down to the corner; rain, signage, one vending machine (buy a drink, ¥150) | Vendor interaction, money | `trySpend(150)` |
+| 3 | Contact | Talks to Mori in the konbini; accepts the job | Contact interaction, mission start | `Flag.Slice.MetContact`, `missions.start(ColdStorage)` |
 | 4 | Approach | Reaches the lockup and picks a way in (see below) | Approaches, heat | `CompleteObjective(ReachLockup)`, `ChooseApproach(...)` |
 | 5 | Recovery | Finds the case in unit 14; one guard on a patrol loop | Simple alert state, line of sight | `CompleteObjective(RecoverCase)` |
 | 6 | Complication | Optionally plugs the drive into the unit's old terminal: patient intake records, with names and photos | Inspect, information | `CompleteObjective(ReadDrive)` (optional), `Flag.Slice.ReadDrive` |
 | 7 | Decision | Takes the case to Mori, to the broker's courier at the vending machine (only after reading the drive), or to the clinic's back door | Outcome choice | `CompleteObjective(DecideCase)`, `ResolveMission(...)` |
 | 8 | Aftermath | Back at the apartment: money, a message from whoever you helped, a new lead. The street reacts a little (Mori's shutter down, or the clinic light on) | Consequences UI, world-state change | `OnConsequencesApplied` |
 
-## Mission definition — `DA_Mission_ColdStorage`
+## Mission definition — `content/coldStorage.ts`
 
-Create in `Content/NeonTokyo/Data/Missions/` as a Data Asset of class `NTMissionDefinition`.
+Implemented as a `MissionDefinition` object in `Game/src/content/coldStorage.ts`.
 
 | Field (GDD §8 template) | Value |
 |---|---|
@@ -78,9 +79,9 @@ Create in `Content/NeonTokyo/Data/Missions/` as a Data Asset of class `NTMission
 
 | Id | How | OnChosen consequences |
 |---|---|---|
-| `Approach.Social` | Talk to the attendant: bluff ("Mori sent me") or bribe ¥3,000 | none. The bribe is a `TrySpend(3000)` in the attendant's dialogue; the bluff needs `Flag.Slice.CheckedTerminal` (the job board names the debtor) |
+| `Approach.Social` | Talk to the attendant: bluff ("Mori sent me") or bribe ¥3,000 | none. The bribe is a `trySpend(3000)` in the attendant's dialogue; the bluff needs `Flag.Slice.CheckedTerminal` (the job board names the debtor) |
 | `Approach.Stealth` | Alley side door. Code is on a sticky note inside the konbini's back office (`Flag.Slice.HasLockupCode`) | none |
-| `Approach.Technical` | Spoof the side-door keypad (short hold-to-interact on `BP_Lockup_Keypad`) | Heat +1 (the keypad logs the spoof) |
+| `Approach.Technical` | Spoof the side-door keypad (3-second hold on the keypad) | Heat +1 (the keypad logs the spoof) |
 | `Approach.Direct` | Force the front shutter | Heat +2, `Faction.CorpSecurity` −10 (their alarm contract) |
 
 **Outcomes**
@@ -94,41 +95,24 @@ Create in `Content/NeonTokyo/Data/Missions/` as a Data Asset of class `NTMission
 **FailureConsequences** (spotted by the guard and caught, or the case is lost): Heat +1,
 StreetSyndicate −5. The mission can be retried; the player respawns at the apartment.
 
-## Testing the logic before any UI exists
+## Testing
 
-Run these in the PIE console (`` ` ``) against the cheat manager:
+- `cd Game && npm test`: `tests/missions.test.ts` resolves outcomes from a clean campaign
+  and checks money, reputation, heat and leads (e.g. Returned → ¥25,000, Neighborhood 25
+  Friendly, StreetSyndicate −15 Wary, `Flag.Lead.ClinicDoctor`).
+- `npm run playtest`: plays three full routes in a headless browser (stealth → Mori,
+  bluff → courier, forced shutter → caught → retry with a bribe → clinic) and saves screenshots.
+- In game, `?debug` in the URL (or `F3`) shows position, guard state, flags and mission state.
 
-```
-NTFlag Flag.Slice.MetContact
-NTStartMission DA_Mission_ColdStorage
-NTApproach Mission.Slice.ColdStorage Approach.Stealth
-NTObjective Mission.Slice.ColdStorage Objective.Slice.ReachLockup
-NTObjective Mission.Slice.ColdStorage Objective.Slice.RecoverCase
-NTObjective Mission.Slice.ColdStorage Objective.Slice.DecideCase
-NTResolve  Mission.Slice.ColdStorage Outcome.Slice.Returned
-NTDump
-```
+## Where each piece lives (`Game/src/`)
 
-Expected: money 25,000 (20,000 + 5,000), Neighborhood 25 (Friendly), StreetSyndicate −15
-(Wary), `Flag.Lead.ClinicDoctor` set.
-
-## Blueprints needed (all small)
-
-| Blueprint | Parent | Notes |
-|---|---|---|
-| `BP_NTCharacter` | `NTCharacter` | Mannequin + anim BP from the Third Person pack; IA_* assigned |
-| `BP_NTPlayerController` | `NTPlayerController` | IMC_Default assigned |
-| `BP_NTGameMode` | `NTGameMode` | Pawn/controller set to the two above |
-| `WBP_InteractionPrompt` | UserWidget | Binds `Interaction.OnFocusChanged` |
-| `WBP_ConsequenceToast` | UserWidget | Binds `Campaign.OnConsequencesApplied`, shows `Summary` |
-| `BP_Interactable_Door` | `NTInteractableActor` | `SM_Int_Door_01`, timeline rotates around the hinge pivot |
-| `BP_Interactable_Inspect` | `NTInteractableActor` | Shows a text card; sets an optional flag |
-| `BP_Interactable_Terminal` | `NTInteractableActor` | `SM_Int_Terminal_01`; job-board UI; sets `CheckedTerminal` |
-| `BP_Interactable_VendingMachine` | `NTInteractableActor` | `TrySpend(150)` |
-| `BP_Contact_Mori` | Character + `NTInteractable` | Three-line dialogue choice, starts and resolves the mission |
-| `BP_Lockup_Keypad` | `NTInteractableActor` | `RequiredFlag = HasLockupCode`, or the hold-to-hack variant |
-| `BP_Interactable_Case` | `NTInteractableActor` | `bSingleUse`; completes `RecoverCase` |
-| `BP_Guard_Basic` | Character | M3: patrol spline, sight cone, alert → search → give up |
+| Piece | File |
+|---|---|
+| Mission definition, outcomes, bribe cost | `content/coldStorage.ts` |
+| Tags (factions, flags, approaches) | `content/tags.ts` |
+| Interactables, dialogue trees, regions, failure/retry, slice end | `game/director.ts` |
+| Block layout, doors, lights, guard route | `world/level.ts` |
+| Guard perception (cone, suspicion, investigate, catch) | `actors/guard.ts` |
 
 ## Deliberately out of the slice
 

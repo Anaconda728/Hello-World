@@ -1,0 +1,24 @@
+{
+  "name": "neon-tokyo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "NEON TOKYO — open-world cyberpunk crime RPG (browser build)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "playtest": "node ../Tools/playtest/playtest.cjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,19 +1,20 @@
-"""NEON TOKYO — build the GDD "First asset pack" as graybox meshes and export FBX.
+"""NEON TOKYO — build the GDD "First asset pack" as graybox meshes for the game.
 
 GDD section 13 asks for: modular wall / corner / doorway / window, a sidewalk
 curb and a road segment, three street props (vending machine, utility box,
 sign frame) and a simple interior room kit. This script builds all of them
-procedurally at real-world scale, adds Unreal collision (UCX_), exports one
-FBX per asset with the project preset, then re-imports every FBX to prove the
-scale survived the round trip (the M0 exit criterion).
+procedurally at real-world scale and writes:
+
+    Game/public/assets/kit.glb    every mesh, at its own pivot (Z up, metres)
+    Game/public/assets/kit.json   manifest: size, materials and collision boxes
+    SourceArt/Blender/Exports/FirstAssetPack/NT_FirstAssetPack_Graybox.blend
+
+then re-imports the GLB to prove every piece kept its size.
 
 Usage (any of):
     blender --background --python Tools/Blender/build_first_asset_pack.py -- [--out DIR] [--blend FILE]
     python Tools/Blender/build_first_asset_pack.py [--out DIR] [--blend FILE]   # with `pip install bpy`
     Blender UI > Scripting > open this file > Run Script
-
-Defaults: --out SourceArt/Blender/Exports/FirstAssetPack
-          --blend SourceArt/Blender/Exports/FirstAssetPack/NT_FirstAssetPack_Graybox.blend
 
 Modular grid (see Docs/ASSET_PIPELINE.md):
     facade bay 4.0 m, storey 3.5 m, exterior wall 0.30 m, snap 0.5 m
@@ -26,6 +27,7 @@ Pivots: walls at bottom-left of the outer face (outer face = -Y);
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 
@@ -151,15 +153,18 @@ def parse_args() -> argparse.Namespace:
     # In the Blender UI sys.argv belongs to Blender itself: ignore it.
     if bpy.app.background is False and "--" not in sys.argv:
         argv = []
-    default_out = os.path.join(REPO_ROOT, "SourceArt", "Blender", "Exports", "FirstAssetPack")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--out", default=default_out, help="FBX output directory")
-    ap.add_argument("--blend", default=None, help="Where to save the graybox .blend")
-    ap.add_argument("--no-validate", action="store_true", help="Skip FBX round-trip check")
-    args = ap.parse_args(argv)
-    if args.blend is None:
-        args.blend = os.path.join(args.out, "NT_FirstAssetPack_Graybox.blend")
-    return args
+    ap.add_argument("--out", default=os.path.join(REPO_ROOT, "Game", "public", "assets"),
+                    help="Where kit.glb and kit.json go")
+    ap.add_argument("--blend", default=os.path.join(
+        REPO_ROOT, "SourceArt", "Blender", "Exports", "FirstAssetPack", "NT_FirstAssetPack_Graybox.blend"),
+        help="Where to save the graybox .blend")
+    ap.add_argument("--no-validate", action="store_true", help="Skip the GLB round-trip check")
+    return ap.parse_args(argv)
+
+
+def r(v: float) -> float:
+    return round(float(v), 4)
 
 
 def main() -> int:
@@ -173,30 +178,39 @@ def main() -> int:
 
     nt.reset_scene()
     scene = bpy.context.scene
-    exported: list[tuple[AssetSpec, str]] = []
+    meshes, manifest = [], {"version": 1, "units": "metres", "up": "Z", "assets": {}}
 
-    # Lay pieces out in a row in the .blend so they are easy to inspect; each is
-    # moved back to the origin for export so its pivot is preserved.
-    cursor_x = 0.0
     for spec in specs:
         coll = bpy.data.collections.new(spec.name)
         scene.collection.children.link(coll)
         mesh_obj = nt.build_mesh_object(spec, coll)
         ucx = nt.build_collision(spec, coll)
-        objs = [mesh_obj, *ucx]
-
-        path = os.path.join(args.out, spec.category, spec.name + ".fbx")
-        nt.export_fbx(objs, path)
-        exported.append((spec, path))
-
+        meshes.append((spec, mesh_obj, ucx))
         lo, hi = spec.bounds()
-        offset = cursor_x - lo.x
-        for o in objs:
-            o.location.x += offset
-        cursor_x += (hi.x - lo.x) + 1.0
-        print(f"[NT] exported {spec.name:<28} {tuple(round(v, 3) for v in spec.size())} m"
-              f"  ucx={len(ucx)}  -> {os.path.relpath(path, REPO_ROOT)}")
+        manifest["assets"][spec.name] = {
+            "category": spec.category,
+            "bounds": [[r(v) for v in lo], [r(v) for v in hi]],
+            "materials": [m.name for m in mesh_obj.data.materials],
+            "collision": [[[r(v) for v in a], [r(v) for v in b]] for a, b in nt.collision_boxes(spec)],
+            "notes": spec.notes,
+        }
+        print(f"[NT] built {spec.name:<28} {tuple(round(v, 3) for v in spec.size())} m  boxes={len(ucx)}")
 
+    glb = os.path.join(args.out, "kit.glb")
+    nt.export_glb([m for _, m, _ in meshes], glb)
+    with open(os.path.join(args.out, "kit.json"), "w", encoding="utf-8") as f:
+        f.write('{"version": 1, "units": "metres", "up": "Z", "assets": {\n')
+        f.write(",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in manifest["assets"].items()))
+        f.write("\n}}\n")
+    print(f"[NT] wrote {os.path.relpath(glb, REPO_ROOT)} ({os.path.getsize(glb) // 1024} KB) + kit.json")
+
+    # Lay pieces out in a row in the .blend so they are easy to inspect.
+    cursor_x = 0.0
+    for spec, mesh_obj, ucx in meshes:
+        lo, hi = spec.bounds()
+        for o in (mesh_obj, *ucx):
+            o.location.x += cursor_x - lo.x
+        cursor_x += (hi.x - lo.x) + 1.0
     os.makedirs(os.path.dirname(args.blend), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=args.blend)
     print(f"[NT] saved {os.path.relpath(args.blend, REPO_ROOT)}")
@@ -205,17 +219,17 @@ def main() -> int:
         return 0
 
     nt.reset_scene()
+    sizes = nt.measure_glb(glb)
     failures = 0
-    for spec, path in exported:
-        sizes = nt.measure_fbx(path)
-        got = sizes.get(spec.name)
-        want = spec.size()
-        ucx = [n for n in sizes if n.startswith(f"UCX_{spec.name}_")]
-        ok = got is not None and all(abs(got[i] - want[i]) < 1e-3 for i in range(3)) and ucx
-        if not ok:
+    for spec in specs:
+        got, want = sizes.get(spec.name), spec.size()
+        # Blender's glTF importer assumes Y-up files and swaps Y/Z; our file is Z-up on purpose.
+        if got is not None:
+            got = got.__class__((got.x, got.z, got.y))
+        if got is None or any(abs(got[i] - want[i]) > 1e-3 for i in range(3)):
             failures += 1
-            print(f"[NT] FAIL {spec.name}: expected {tuple(want)}, got {got and tuple(got)}, ucx={ucx}")
-    print(f"[NT] round-trip check: {len(exported) - failures}/{len(exported)} assets OK")
+            print(f"[NT] FAIL {spec.name}: expected {tuple(want)}, got {got and tuple(got)}")
+    print(f"[NT] round-trip check: {len(specs) - failures}/{len(specs)} assets OK")
     return 1 if failures else 0
 
 

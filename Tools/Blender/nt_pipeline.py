@@ -1,14 +1,15 @@
-"""NEON TOKYO — shared Blender-to-Unreal pipeline helpers.
+"""NEON TOKYO — shared Blender-to-game pipeline helpers.
 
-Everything the GDD (section 10, "Blender-to-Unreal asset pipeline") asks for
-lives here so every export uses the same settings:
+Everything the GDD (section 10, asset pipeline) asks for lives here so every
+export uses the same settings:
 
-* metric units, 1 Blender unit = 1 metre (Unreal imports at 100 uu / m);
-* asset naming prefixes (SM_, SK_, ...);
+* metric units, 1 Blender unit = 1 metre = 1 game unit, Z up in both;
+* asset naming prefixes (SM_, M_, ...);
 * world-scale box-projected UVs (1 UV tile = 1 m) so tiling materials line up;
-* Unreal collision hulls named ``UCX_<MeshName>_NN``;
-* one documented FBX export preset (``FBX_PRESET``);
-* a round-trip check that re-imports each FBX and verifies its size.
+* simple box collision per asset (written to the kit manifest, and also built
+  as ``UCX_<MeshName>_NN`` objects so it is visible in the .blend);
+* one documented glTF export preset (``GLB_PRESET``);
+* a round-trip check that re-imports the GLB and verifies every size.
 
 Works in Blender's UI (Scripting tab), headless ``blender --background
 --python ...`` and with the ``bpy`` pip module.
@@ -46,22 +47,19 @@ PREFIXES = {
 #: SM_<Area>_<Thing>_<NN>; area/thing segments are PascalCase words.
 STATIC_MESH_NAME = re.compile(r"^SM_[A-Z][A-Za-z0-9]*(_[A-Z][A-Za-z0-9]*)+_\d{2}$")
 
-#: FBX export preset. Keep this in sync with Docs/ASSET_PIPELINE.md.
-FBX_PRESET = dict(
+#: glTF export preset. Keep this in sync with Docs/ASSET_PIPELINE.md.
+#: export_yup=False keeps Blender's Z-up axes: the game also runs Z-up, so a
+#: coordinate in Blender is the same coordinate in the game.
+GLB_PRESET = dict(
+    export_format="GLB",
     use_selection=True,
-    object_types={"MESH"},
-    apply_unit_scale=True,
-    apply_scale_options="FBX_SCALE_UNITS",
-    axis_forward="-Z",
-    axis_up="Y",
-    bake_space_transform=False,
-    use_mesh_modifiers=True,
-    mesh_smooth_type="FACE",
-    use_tspace=False,
-    use_custom_props=False,
-    add_leaf_bones=False,
-    path_mode="STRIP",
-    embed_textures=False,
+    export_yup=False,
+    export_apply=True,
+    export_texcoords=True,
+    export_normals=True,
+    export_materials="EXPORT",
+    export_extras=True,
+    export_animations=False,
 )
 
 
@@ -226,16 +224,7 @@ def build_mesh_object(spec: AssetSpec, collection: bpy.types.Collection) -> bpy.
 
 
 def build_collision(spec: AssetSpec, collection: bpy.types.Collection) -> list[bpy.types.Object]:
-    colliders = [p for p in spec.parts if p.collides]
-    if spec.collision == "bounds":
-        lo = tuple(min(p.lo[i] for p in colliders) for i in range(3))
-        hi = tuple(max(p.hi[i] for p in colliders) for i in range(3))
-        boxes = [(lo, hi)]
-    elif spec.collision == "parts":
-        boxes = [(p.lo, p.hi) for p in colliders]
-    else:
-        raise ValueError(f"unknown collision mode {spec.collision!r}")
-
+    boxes = collision_boxes(spec)
     objs = []
     for i, (lo, hi) in enumerate(boxes):
         bm = bmesh.new()
@@ -277,26 +266,38 @@ def wall_with_openings(width: float, height: float, thickness: float, material: 
 # Export + validation
 # ---------------------------------------------------------------------------
 
-def export_fbx(objects: list[bpy.types.Object], filepath: str) -> None:
-    """Export ``objects`` (mesh + its UCX hulls) with the project preset."""
+def collision_boxes(spec: AssetSpec) -> list[tuple[Vec3, Vec3]]:
+    colliders = [p for p in spec.parts if p.collides]
+    if spec.collision == "bounds":
+        lo = tuple(min(p.lo[i] for p in colliders) for i in range(3))
+        hi = tuple(max(p.hi[i] for p in colliders) for i in range(3))
+        return [(lo, hi)]
+    if spec.collision == "parts":
+        return [(p.lo, p.hi) for p in colliders]
+    raise ValueError(f"unknown collision mode {spec.collision!r}")
+
+
+def export_glb(objects: list[bpy.types.Object], filepath: str) -> None:
+    """Export ``objects`` into one GLB with the project preset."""
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     for o in objects:
         o.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
-    bpy.ops.export_scene.fbx(filepath=filepath, **FBX_PRESET)
+    bpy.ops.export_scene.gltf(filepath=filepath, **GLB_PRESET)
 
 
-def measure_fbx(filepath: str) -> dict[str, Vector]:
-    """Import an FBX into the current scene, return each object's size in metres,
-    then remove what was imported. Call on an empty scene (see ``reset_scene``)
-    so imported names are not suffixed with .001."""
+def measure_glb(filepath: str) -> dict[str, Vector]:
+    """Import a GLB into the current scene, return each mesh object's size in
+    metres, then remove what was imported. Call on an empty scene."""
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.fbx(filepath=filepath)
+    bpy.ops.import_scene.gltf(filepath=filepath)
     new = [o for o in bpy.data.objects if o not in before]
     sizes = {}
     for o in new:
+        if o.type != "MESH":
+            continue
         pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
         lo = Vector((min(p[i] for p in pts) for i in range(3)))
         hi = Vector((max(p[i] for p in pts) for i in range(3)))
