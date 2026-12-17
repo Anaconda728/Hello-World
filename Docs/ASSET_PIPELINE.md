@@ -14,9 +14,9 @@ blender --background --python Tools/Blender/build_first_asset_pack.py
 
 Output:
 
-- `Game/public/assets/kit.glb`: every asset as a named mesh (≈50 KB). Committed, because
-  the game loads it.
-- `Game/public/assets/kit.json`: manifest with each asset's bounds, material slots and
+- `Game/src/assets/kit.glb`: every asset as a named mesh (≈50 KB). Committed; Vite
+  bundles it into the game's JavaScript.
+- `Game/src/assets/kit.json`: manifest with each asset's bounds, material slots and
   collision boxes. The game builds its collision from this, not from the meshes.
 - `SourceArt/Blender/Exports/FirstAssetPack/NT_FirstAssetPack_Graybox.blend`: every piece
   laid out in a row for inspection (git-ignored, because it is regenerated).
@@ -89,7 +89,7 @@ slot name (`Game/src/world/materials.ts`), so restyling never needs a re-export.
 
 ## Using an asset in the game
 
-`loadKit()` in `Game/src/world/kit.ts` loads the GLB and manifest. In `level.ts`,
+`loadKit()` in `Game/src/world/kit.ts` loads the bundled GLB and manifest. In `level.ts`,
 `B.asset("SM_Tokyo_Wall_Window_01", { pos: [x, y, z], rot: 90 })` places a piece, merges it into the
 static batch for its material, and adds its collision boxes.
 
@@ -102,5 +102,5 @@ of truth and goes through LFS), then export with the same preset from a script:
 import sys; sys.path.insert(0, "Tools/Blender")
 import bpy, nt_pipeline as nt
 objs = [o for o in bpy.context.selected_objects]
-nt.export_glb(objs, "Game/public/assets/SM_Prop_Thing_01.glb")
+nt.export_glb(objs, "Game/src/assets/SM_Prop_Thing_01.glb")
 ```

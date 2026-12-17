@@ -117,7 +117,7 @@ function save() {
 }
 
 async function boot() {
-  const kit = await loadKit(`${import.meta.env.BASE_URL}assets/`);
+  const kit = await loadKit();
   const level = buildLevel(kit, collision, palette, scene);
   lights = level.lights;
   player = new Player(level.spawn.pos, level.spawn.yaw, collision);

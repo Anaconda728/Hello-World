@@ -5,8 +5,8 @@ curb and a road segment, three street props (vending machine, utility box,
 sign frame) and a simple interior room kit. This script builds all of them
 procedurally at real-world scale and writes:
 
-    Game/public/assets/kit.glb    every mesh, at its own pivot (Z up, metres)
-    Game/public/assets/kit.json   manifest: size, materials and collision boxes
+    Game/src/assets/kit.glb    every mesh, at its own pivot (Z up, metres)
+    Game/src/assets/kit.json   manifest: size, materials and collision boxes
     SourceArt/Blender/Exports/FirstAssetPack/NT_FirstAssetPack_Graybox.blend
 
 then re-imports the GLB to prove every piece kept its size.
@@ -154,7 +154,7 @@ def parse_args() -> argparse.Namespace:
     if bpy.app.background is False and "--" not in sys.argv:
         argv = []
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--out", default=os.path.join(REPO_ROOT, "Game", "public", "assets"),
+    ap.add_argument("--out", default=os.path.join(REPO_ROOT, "Game", "src", "assets"),
                     help="Where kit.glb and kit.json go")
     ap.add_argument("--blend", default=os.path.join(
         REPO_ROOT, "SourceArt", "Blender", "Exports", "FirstAssetPack", "NT_FirstAssetPack_Graybox.blend"),

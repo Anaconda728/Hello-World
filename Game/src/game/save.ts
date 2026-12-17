@@ -40,7 +40,11 @@ export function writeSave(data: Omit<SaveData, "version" | "savedAt">): void {
 }
 
 export function clearSave(): void {
-  localStorage.removeItem(KEY);
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* storage unavailable: nothing to clear */
+  }
 }
 
 const SETTINGS_KEY = "neon-tokyo.settings.v1";
@@ -52,5 +56,9 @@ export function readSettings(): Settings {
   }
 }
 export function writeSettings(s: Settings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {
+    /* storage unavailable: settings last for this session only */
+  }
 }

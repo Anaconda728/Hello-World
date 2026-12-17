@@ -3,6 +3,10 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { CollisionWorld, Vec3 } from "./collision";
 import { transformBox } from "./collision";
+// Bundled into the JS at build time: no runtime fetches, so the build works from any static
+// host (and from file servers that don't know the .glb MIME type).
+import kitGlbDataUrl from "../assets/kit.glb?inline";
+import kitManifest from "../assets/kit.json";
 
 export interface KitAsset {
   category: string;
@@ -27,11 +31,16 @@ function clean(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
-export async function loadKit(baseUrl: string): Promise<Kit> {
-  const [manifest, gltf] = await Promise.all([
-    fetch(`${baseUrl}kit.json`).then((r) => r.json()),
-    new GLTFLoader().loadAsync(`${baseUrl}kit.glb`),
-  ]);
+function dataUrlToBuffer(url: string): ArrayBuffer {
+  const bin = atob(url.slice(url.indexOf(",") + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+export async function loadKit(): Promise<Kit> {
+  const manifest = kitManifest as unknown as { assets: Record<string, KitAsset> };
+  const gltf = await new GLTFLoader().parseAsync(dataUrlToBuffer(kitGlbDataUrl), "");
   const parts: Kit["parts"] = new Map();
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((node) => {

@@ -48,7 +48,9 @@ export class Input {
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => this.keys.clear());
     window.addEventListener("mousemove", (e) => {
-      if (this.locked) {
+      // Pointer lock can be refused (embedded pages, some browsers): fall back to
+      // drag-to-look with the left button held over the game view.
+      if (this.locked || ((e.buttons & 1) === 1 && e.target === this.canvas)) {
         this.mouse.dx += e.movementX;
         this.mouse.dy += e.movementY;
       }

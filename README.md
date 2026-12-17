@@ -21,7 +21,7 @@ npm install
 npm run dev          # then open http://localhost:5173
 ```
 
-Click **New game**. Click the game view to capture the mouse.
+Click **New game**. Click the game view to capture the mouse (or hold the left button and drag to look).
 
 | Action | Keyboard / mouse | Gamepad |
 |---|---|---|
@@ -59,7 +59,7 @@ changes your money, heat, faction standing and next lead. Full design:
 | `Game/src/game/` | Campaign state (money, rep, flags, heat), missions, interaction, save, the slice director |
 | `Game/src/world/` | Level builder, kit loader, AABB collision, materials |
 | `Game/src/actors/` | Player and camera, NPCs, the guard (perception and states) |
-| `Game/public/assets/` | `kit.glb` + `kit.json`, generated from Blender |
+| `Game/src/assets/` | `kit.glb` + `kit.json`, generated from Blender |
 | `Tools/Blender/` | Pipeline: build, export and verify the asset kit (GLB) |
 | `Tools/playtest/` | Automated playthrough of all routes in headless Chromium, with screenshots |
 | [`Docs/GDD.md`](Docs/GDD.md) | Game Design Document, the source of truth for design |

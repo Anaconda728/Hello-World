@@ -4,7 +4,7 @@
 
 # Files the game loads at runtime are committed as normal git blobs (small, and
 # static hosts such as GitHub Pages cannot serve LFS pointers).
-Game/public/** -filter -diff -merge binary
+Game/src/assets/** -filter -diff -merge binary
 Docs/Images/** -filter -diff -merge binary
 *.png binary
 *.jpg binary
