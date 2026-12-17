@@ -1,0 +1,30 @@
+# Unreal generated files
+UnrealProject/**/Binaries/
+UnrealProject/**/DerivedDataCache/
+UnrealProject/**/Intermediate/
+UnrealProject/**/Saved/
+UnrealProject/**/.vs/
+UnrealProject/**/.idea/
+UnrealProject/**/.vscode/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# Blender temporary / backup files
+*.blend1
+*.blend2
+*.tmp
+
+# Generated graybox exports (re-run Tools/Blender/build_first_asset_pack.py)
+SourceArt/Blender/Exports/**/*.fbx
+
+# Python
+__pycache__/
+*.pyc
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
