@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.4.0
+
+- **City tiers**: your city now grows through six tiers: Squat, Block, District, Borough, Metroplex and
+  Megacity. Each tier needs more residents and income (and, from District up, completed corp contracts),
+  pays a one-off credit grant, and adds 4% to your income for good (Megacity adds another 10%).
+- **Unlocks**: new worlds start with roads, hab stacks, corp towers, fusion cores, plazas, holo-ads and solo
+  air taxis. Chrome Clinics, Drone Hubs and duo taxis open at Block; Data Spires and enforcer drones at
+  District; Arcologies and Uplink Arrays at Borough; transport ferries at Metroplex. Locked tools are
+  greyed out with a padlock and say which tier opens them.
+- **Height limits**: towers can grow to level 3 at first, then 4 at District, 5 at Borough and 6 at
+  Metroplex. Auto-growth and claiming sprawl buildings respect the limit.
+- **Corp contracts**: three offers at a time from the city's corps, each with a credit reward: house
+  residents, provide jobs, keep spare power, hit an income target, run a number of a building type, grow
+  towers to the height limit, deploy drones, lay roads, or run courier jobs for the street gangs on foot.
+  Finished contracts pay out and a new offer takes their place. The ✕ button swaps an offer for another
+  for 10% of its reward.
+- **Goals panel** in build mode (left side) shows your tier, progress bars to the next one, what it
+  unlocks and your contracts. `J` or the City tier stat in the top bar hides and shows it.
+- **Sandbox** still unlocks every tool, drone and height; tiers and contracts are tracked for fun.
+- **Saves**: cities from earlier versions load straight in and are placed at the tier their residents and
+  income already earn, so nothing you built is lost. Save slots show each city's tier.
+- Headless tests for tiers, contracts, save migration and the goals panel (`tools/test/`).
+
 ## 1.3.0
 
 - **Building textures**: facades are now detailed surfaces instead of flat window grids: concrete, brick,

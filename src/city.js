@@ -12,6 +12,7 @@ import { MAT } from './materials.js';
 import { mulberry32, randSeed, hash3, hashInt, vnoise } from './rng.js';
 import { Highways } from './highways.js';
 import { districtAt } from './districts.js';
+import { Progression } from './progression.js';
 
 const mod = (a, n) => ((a % n) + n) % n;
 export const CORPS = ['Arasaki-Kemp', 'Omnidyne', 'Helix Biotic', 'Vantablack Sys', 'Kuroshio Heavy', 'Neural+', 'Sunward Orbital', 'Mirrorgate', 'Tessellate', 'Black Lotus', 'Cobalt Meridian', 'Zentek'];
@@ -60,6 +61,7 @@ export class City {
     this.placedDrones = []; // [{ type, i, j, seed }]
     this.credits = 30000;
     this.sandbox = false;
+    this.progress = new Progression(this);
     this.changed = false;
     this.version = 0; // bumps on any visible change (minimap refresh)
   }
@@ -260,6 +262,7 @@ export class City {
       if (!this.canRoad(i, j)) return false;
       if (!free && !this.spend(TOOLS.road.cost)) return 'money';
       c.road[k] = 1;
+      if (!free) this.progress.counters.roads++;
     } else {
       if (!c.road[k]) return false;
       c.road[k] = 0;
@@ -272,6 +275,7 @@ export class City {
   }
   place(type, i, j, { level = 1, seed = randSeed(), free = false, owned = true } = {}) {
     if (!this.canPlace(type, i, j)) return false;
+    if (!free && !this.progress.toolUnlocked(type)) return 'locked';
     if (!free && !this.spend(TOOLS[type].cost)) return 'money';
     const b = this.addBuilding(type, i, j, { level, seed, owned });
     for (const [a, c] of this.footprint(type, i, j)) this.touch(a, c);
@@ -298,6 +302,7 @@ export class City {
     const b = this.buildingAt(i, j);
     if (!b) return false;
     if (b.level >= MAX_LEVEL || b.type === 'alley' || b.type === 'park') return 'max';
+    if (b.level >= this.progress.levelCap()) return 'tier';
     if (!free && !this.spend(this.growCost(b))) return 'money';
     b.level++;
     b.seed = (Math.imul(b.seed, 1664525) + 1013904223) >>> 0;
@@ -308,6 +313,7 @@ export class City {
   }
   // ------------------------------------------------------------ deployed drones
   placeDrone(type, i, j, { free = false, seed = randSeed() } = {}) {
+    if (!free && !this.progress.droneUnlocked(type)) return 'locked';
     if (!free && !this.spend(DRONE_TYPES[type].cost)) return 'money';
     this.placedDrones.push({ type, i, j, seed });
     this.changed = true; this.version++;
@@ -569,7 +575,8 @@ export class City {
     }
     for (const d of this.placedDrones) bonus += DRONE_TYPES[d.type].bonus;
     const ratio = demand > 0 ? Math.min(1, supply / demand) : 1;
-    const income = Math.round((pop * 0.002 + Math.min(pop, jobs) * 0.004 + jobs * 0.001 + bonus) * (0.25 + 0.75 * ratio));
+    const base = (pop * 0.002 + Math.min(pop, jobs) * 0.004 + jobs * 0.001 + bonus) * (0.25 + 0.75 * ratio);
+    const income = Math.round(base * this.progress.incomeMult()); // tier tax breaks
     this.power = { supply, demand, ratio };
     return { pop, jobs, income, supply, demand, ratio, count };
   }
@@ -577,12 +584,13 @@ export class City {
   tickEconomy(autoGrowth) {
     const s = this.stats();
     this.credits += s.income;
+    this.progress.update(s); // tiers + contracts; events are drained by the HUD
     this.refreshWarnings();
     if (!autoGrowth || s.ratio < 1) return null;
     const cands = [];
     for (const id of this.owned) {
       const b = this.buildings.get(id);
-      if (!b || b.level >= MAX_LEVEL || b.type === 'plaza' || !this.connected(b) || !this.chunkAt(b.i, b.j)?.meshes.length) continue;
+      if (!b || b.level >= this.progress.levelCap() || b.type === 'plaza' || !this.connected(b) || !this.chunkAt(b.i, b.j)?.meshes.length) continue;
       let score = 0;
       for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) {
         const o = this.buildingAt(b.i + a, b.j + c);
@@ -625,7 +633,7 @@ export class City {
       chunks[c.key] = { r, b };
     }
     const drones = this.placedDrones.map((d) => [d.type, d.i, d.j, d.seed]);
-    return { v: 2, seed: this.seed, freeZone: this.freeZone, credits: Math.floor(this.credits), sandbox: this.sandbox, chunks, drones };
+    return { v: 2, seed: this.seed, freeZone: this.freeZone, credits: Math.floor(this.credits), sandbox: this.sandbox, chunks, drones, p: this.progress.serialize() };
   }
   load(data) {
     this.reset(data.seed, { freeZone: data.freeZone !== false });
@@ -647,5 +655,8 @@ export class City {
     this.placedDrones = (data.drones || []).filter((d) => DRONE_TYPES[d[0]]).map(([type, i, j, seed]) => ({ type, i, j, seed }));
     this.credits = data.credits ?? 30000;
     this.sandbox = !!data.sandbox;
+    // v1.4.0 progression; older saves are placed at the tier they have already earned
+    if (data.p) this.progress.load(data.p);
+    else this.progress.migrate(this.stats());
   }
 }

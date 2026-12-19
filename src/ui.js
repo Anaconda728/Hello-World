@@ -1,6 +1,7 @@
 // DOM HUD: stats, toolbar, toasts, help, speedometer, minimap, optic scan, menus.
 import { TOOLS, TOOL_ORDER, TILE, DRONE_TYPES, DRONE_ORDER, buildingYield } from './config.js';
 import { listSlots } from './saves.js';
+import { TIERS, MAX_TIER, toolUnlockTier, droneUnlockTier } from './progression.js';
 
 const $ = (id) => document.getElementById(id);
 const hexStr = (hex) => hex.toString(16).padStart(6, '0');
@@ -8,7 +9,7 @@ const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const HELP = {
-  build: `<b>LMB</b> place / drag · <b>RMB</b> orbit<br><b>WASD</b> pan (<b>Shift</b> fast) · <b>Q/E</b> rotate · <b>wheel</b> zoom<br><b>1-9 0 -</b> build · <b>G</b> grow · <b>X</b> demolish<br><b>F</b> walk · <b>V</b> drive · <b>Esc</b> menu · <b>H</b> hide HUD`,
+  build: `<b>LMB</b> place / drag · <b>RMB</b> orbit<br><b>WASD</b> pan (<b>Shift</b> fast) · <b>Q/E</b> rotate · <b>wheel</b> zoom<br><b>1-9 0 -</b> build · <b>G</b> grow · <b>X</b> demolish · <b>J</b> goals<br><b>F</b> walk · <b>V</b> drive · <b>Esc</b> menu · <b>H</b> hide HUD`,
   walk: `<b>WASD</b> move · <b>Shift</b> run · <b>Space</b> jump<br><b>LMB</b> fire · <b>RMB</b> aim · <b>1-5</b>/<b>wheel</b> weapons · <b>R</b> reload<br><b>E</b> talk · <b>M</b> clear marker · <b>V</b> summon car<br><b>B</b> builder · <b>Esc</b> menu · <b>H</b> hide HUD`,
   drive: `<b>W/S</b> throttle / brake · <b>A/D</b> steer<br><b>Space</b> drift · <b>Shift</b> boost · <b>C</b> camera<br><b>X</b> optic overlay · <b>F</b> get out · <b>B</b> builder · <b>Esc</b> menu`,
 };
@@ -35,12 +36,15 @@ export class UI {
       b.title = `${t.name} — ${t.desc}`;
       b.style.color = t.color;
       b.style.setProperty('--tc', t.color);
-      b.innerHTML = `<span class="key">${t.key}</span><span class="ico">${t.icon}</span><span class="nm">${t.name}</span><span class="cost">${t.cost ? '¢' + fmt(t.cost) : '&nbsp;'}</span>`;
+      b.innerHTML = `<span class="key">${t.key}</span><span class="ico">${t.icon}</span><span class="nm">${t.name}</span><span class="cost">${t.cost ? '¢' + fmt(t.cost) : '&nbsp;'}</span><span class="lock"></span>`;
       b.onclick = () => handlers.tool(key);
       bar.appendChild(b);
     });
     document.querySelectorAll('.modes button[data-mode]').forEach((b) => (b.onclick = () => handlers.mode(b.dataset.mode)));
     $('btn-menu').onclick = () => handlers.menu(true);
+    $('g-toggle').onclick = (e) => { handlers.toggleGoals(); e.currentTarget.blur(); };
+    $('st-tierbox').onclick = () => handlers.toggleGoals();
+    this.goalsKey = null;
     for (const id of ['rain', 'sound', 'fx', 'growth', 'sandbox']) {
       const el = $('tg-' + id);
       el.onchange = () => { handlers.toggle(id, el.checked); el.blur(); };
@@ -135,7 +139,7 @@ export class UI {
     for (const s of list) {
       const row = document.createElement('div');
       row.className = 'slot';
-      row.innerHTML = `<div class="si"><b>${esc(s.name)}</b><span>seed ${s.seed} · ${fmt(s.pop || 0)} residents · ¢${fmt(s.credits || 0)} · ${timeAgo(s.updated)}</span></div>
+      row.innerHTML = `<div class="si"><b>${esc(s.name)}</b><span>${s.tier != null && TIERS[s.tier] ? esc(TIERS[s.tier].name) + ' · ' : ''}seed ${s.seed} · ${fmt(s.pop || 0)} residents · ¢${fmt(s.credits || 0)} · ${timeAgo(s.updated)}</span></div>
         <button class="go">Load</button><button class="ex" title="Export to file">⤓</button><button class="del" title="Delete">✖</button>`;
       row.querySelector('.go').onclick = () => this.h.loadSlot(s.id);
       row.querySelector('.ex').onclick = () => this.h.exportSlot(s.id);
@@ -194,10 +198,11 @@ export class UI {
     el.querySelector('.md').textContent = dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km';
     el.querySelector('.arrow').style.transform = `rotate(${rel}rad)`;
   }
-  alert(title, sub = '') {
+  alert(title, sub = '', good = false) {
     const el = $('alert');
     el.innerHTML = `${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
     el.classList.remove('show');
+    el.classList.toggle('good', good);
     void el.offsetWidth;
     el.classList.add('show');
   }
@@ -313,6 +318,86 @@ export class UI {
     const p = $('st-power');
     p.textContent = `${fmt(s.demand)}/${fmt(s.supply)} MW`;
     p.classList.toggle('bad', s.ratio < 1);
+  }
+  // ---------------------------------------------------------------- city tiers + corp contracts
+  // Locked tools and drones are greyed out with the tier that unlocks them.
+  setLocks(p) {
+    document.querySelectorAll('#toolbar .tool').forEach((b) => {
+      const k = b.dataset.tool, open = p.toolUnlocked(k);
+      b.classList.toggle('locked', !open);
+      b.querySelector('.lock').textContent = open ? '' : '🔒';
+      b.title = open ? `${TOOLS[k].name} — ${TOOLS[k].desc}` : `${TOOLS[k].name} — unlocks at ${TIERS[toolUnlockTier(k)].name}`;
+    });
+    document.querySelectorAll('#dronebar button').forEach((b) => {
+      const k = b.dataset.drone, open = p.droneUnlocked(k);
+      b.classList.toggle('locked', !open);
+      b.title = open ? DRONE_TYPES[k].desc : `Unlocks at ${TIERS[droneUnlockTier(k)].name}`;
+    });
+  }
+  setGoalsCollapsed(on) {
+    $('goals').classList.toggle('collapsed', on);
+    $('g-toggle').textContent = on ? '+' : '–';
+  }
+  setProgress(p, sandbox) {
+    const t = p.info, next = p.next;
+    const tierTxt = `${t.name}<small>${p.tier + 1}/${MAX_TIER + 1}</small>`;
+    if ($('st-tier').innerHTML !== tierTxt) $('st-tier').innerHTML = tierTxt;
+    // rebuild the panel only when its shape changes; otherwise just move the bars
+    const key = [p.tier, p.completed, sandbox, p.contracts.map((c) => c.id).join('.')].join('|');
+    if (key !== this.goalsKey) {
+      this.goalsKey = key;
+      this.setLocks(p);
+      $('g-tier').textContent = t.name;
+      $('g-step').textContent = `Tier ${p.tier + 1} of ${MAX_TIER + 1}${sandbox ? ' · sandbox' : ''}`;
+      $('g-blurb').textContent = t.blurb;
+      if (next) {
+        const unl = [...next.tools.map((k) => TOOLS[k].name), ...next.drones.map((k) => DRONE_TYPES[k].name)];
+        if (next.maxLevel > t.maxLevel) unl.push(`towers up to level ${next.maxLevel}`);
+        $('g-next').innerHTML = `<div class="nt">Next: <b>${esc(next.name.toUpperCase())}</b> · ¢${fmt(next.grant)} grant</div>
+          <div id="g-reqs"></div>
+          ${unl.length ? `<div class="unl">Unlocks ${esc(unl.join(', '))}</div>` : ''}`;
+      } else $('g-next').innerHTML = `<div class="nt maxed">Top tier reached. The sprawl answers to you.</div>`;
+      $('g-done').textContent = `${p.completed} done`;
+      const list = $('g-contracts');
+      list.innerHTML = p.contracts.length ? '' : '<p class="dim">No offers right now.</p>';
+      for (const c of p.contracts) {
+        const d = p.describe(c);
+        const row = document.createElement('div');
+        row.className = 'contract';
+        row.dataset.id = c.id;
+        const fee = p.declineCost(c);
+        row.innerHTML = `<div class="ch"><span class="cc">${esc(c.corp)} · ${esc(d.title)}</span><span class="cr">¢${fmt(c.reward)}</span></div>
+          <div class="ct">${esc(d.text)}</div><div class="cv"></div><div class="gbar"><i></i></div>
+          <button class="cx" title="Decline and get another offer${fee ? ` (costs ¢${fmt(fee)})` : ''}">✕</button>`;
+        row.querySelector('.cx').onclick = (e) => { e.currentTarget.blur(); this.h.declineContract(c.id); };
+        list.appendChild(row);
+      }
+      this.reqKey = null;
+    }
+    // live values
+    const reqs = p.requirements();
+    const box = $('g-reqs');
+    if (box) {
+      const rk = reqs.map((r) => r.key).join();
+      if (rk !== this.reqKey) {
+        this.reqKey = rk;
+        box.innerHTML = reqs.map((r) => `<div class="req" data-k="${r.key}"><div class="rl"><span>${esc(r.label)}</span><b></b></div><div class="gbar"><i></i></div></div>`).join('');
+      }
+      for (const r of reqs) {
+        const el = box.querySelector(`[data-k="${r.key}"]`);
+        if (!el) continue;
+        el.classList.toggle('done', r.done);
+        el.querySelector('b').textContent = `${fmt(Math.min(r.value, r.target))} / ${fmt(r.target)}`;
+        el.querySelector('i').style.width = Math.min(100, (100 * r.value) / r.target).toFixed(1) + '%';
+      }
+    }
+    for (const row of $('g-contracts').children) {
+      const c = p.contracts.find((x) => x.id === +row.dataset.id);
+      if (!c) continue;
+      const v = p.value(c);
+      row.querySelector('.cv').textContent = `${fmt(Math.min(v, c.target))} / ${fmt(c.target)}`;
+      row.querySelector('.gbar i').style.width = Math.min(100, (100 * v) / Math.max(1, c.target)).toFixed(1) + '%';
+    }
   }
   setInfo(text) {
     const el = $('info');

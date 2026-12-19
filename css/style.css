@@ -368,3 +368,47 @@ body.mode-walk #territory, body.mode-drive #territory { top: 150px; }
 #entering span { display: block; letter-spacing: 0.3em; font-size: 13px; color: #fff; text-transform: uppercase; }
 @keyframes enter { 0% { opacity: 0; letter-spacing: 0.3em; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (max-width: 1150px) { #district { right: auto; left: 12px; top: 228px; text-align: left; border-right: 1px solid var(--line); border-left: 3px solid var(--dc, var(--cyan)); } }
+
+/* ---------------------------------------------------------- city tiers / corp contracts (v1.4) */
+.stat.tier { cursor: pointer; pointer-events: auto; }
+.stat.tier b { color: var(--cyan); text-shadow: 0 0 8px rgba(46, 246, 255, 0.6); text-transform: uppercase; }
+.stat.tier b small { font-size: 10px; color: var(--dim); text-shadow: none; margin-left: 4px; }
+#goals { position: absolute; top: 190px; left: 12px; width: 286px; flex-direction: column; gap: 6px; padding: 10px 12px; font-size: 12px;
+  pointer-events: auto; max-height: calc(100vh - 310px); overflow-y: auto; background: var(--bg); border: 1px solid var(--line);
+  border-left: 3px solid var(--cyan); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+#goals .gh { display: flex; align-items: baseline; gap: 8px; }
+#goals .gh b { font-family: Orbitron, sans-serif; font-size: 14px; letter-spacing: 0.14em; color: var(--cyan); text-shadow: 0 0 8px var(--cyan); text-transform: uppercase; }
+#goals .gh span { flex: 1; color: var(--dim); font-size: 11px; letter-spacing: 0.1em; }
+#goals .gh button { padding: 1px 8px; font-size: 12px; }
+#goals.collapsed .gbody { display: none; }
+#goals .gblurb { color: var(--dim); font-style: italic; margin-bottom: 2px; }
+#goals .gsec { font-family: Orbitron, sans-serif; font-size: 10px; letter-spacing: 0.22em; color: var(--magenta); text-transform: uppercase; margin: 8px 0 4px; }
+#goals .gsec span { color: var(--dim); letter-spacing: 0.1em; float: right; }
+#goals .nt { color: var(--text); margin: 4px 0 2px; }
+#goals .nt b { color: #fff; font-weight: normal; font-family: Orbitron, sans-serif; letter-spacing: 0.1em; }
+.req { margin: 3px 0; }
+.req .rl { display: flex; justify-content: space-between; color: var(--dim); }
+.req .rl b { font-weight: normal; color: var(--text); }
+.req.done .rl b { color: #39ff9c; }
+.gbar { height: 4px; background: rgba(255, 255, 255, 0.08); margin-top: 2px; }
+.gbar i { display: block; height: 100%; width: 0; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); transition: width 0.3s; }
+.req.done .gbar i { background: #39ff9c; box-shadow: 0 0 6px #39ff9c; }
+#goals .unl { color: var(--amber); margin-top: 4px; line-height: 1.4; }
+#goals .maxed { color: #39ff9c; }
+.contract { position: relative; padding: 6px 8px; margin-bottom: 5px; border: 1px solid rgba(255, 43, 214, 0.3); background: rgba(255, 43, 214, 0.05); }
+.contract .ch { display: flex; justify-content: space-between; gap: 6px; }
+.contract .cc { color: var(--magenta); font-family: Orbitron, sans-serif; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+.contract .cr { color: var(--amber); }
+.contract .ct { color: var(--text); margin: 3px 22px 3px 0; line-height: 1.35; }
+.contract .cv { color: var(--dim); font-size: 11px; }
+.contract .gbar i { background: var(--magenta); box-shadow: 0 0 6px var(--magenta); }
+.contract .cx { position: absolute; right: 4px; top: 22px; padding: 0 6px; font-size: 11px; color: var(--dim); border-color: rgba(255, 255, 255, 0.12); background: none; }
+.contract .cx:hover { color: #ff4060; border-color: #ff4060; }
+.tool.locked { opacity: 0.38; filter: grayscale(0.7); }
+.tool.locked .cost { color: var(--dim); }
+.tool .lock { position: absolute; top: 2px; right: 4px; font-size: 9px; color: var(--dim); }
+#dronebar button.locked { opacity: 0.4; }
+#alert.good { background: rgba(0, 60, 80, 0.4); border-color: var(--cyan); box-shadow: 0 0 30px rgba(46, 246, 255, 0.5); }
+#alert.good small { color: #bff9ff; }
+#alert.good.show { animation: alertIn 4.5s forwards; }
+@media (max-width: 1150px) { #goals { top: 292px; max-height: calc(100vh - 410px); } }

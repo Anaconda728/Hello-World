@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TILE, TOOLS, TOOL_ORDER, MAX_LEVEL, NO_ROAD_NEEDED, DRONE_TYPES, worldToTile, tileCenter, buildingYield } from '../config.js';
 import { MAT } from '../materials.js';
 import { CORPS } from '../city.js';
+import { TIERS, toolUnlockTier, droneUnlockTier } from '../progression.js';
 
 const MAX_PREVIEW = 160;
 const inGrid = () => true;
@@ -76,12 +77,24 @@ export class BuildMode {
   }
   focus(x, z) { this.target.set(x, 0, z); }
 
+  // Toast for a tool / drone the city hasn't unlocked yet. Returns true when locked.
+  lockedMsg(name, tier) {
+    this.ctx.ui.toast(`${name} unlocks when your city reaches ${TIERS[tier].name}`);
+    this.ctx.audio.blip(180);
+    return true;
+  }
+  heightMsg() {
+    const p = this.ctx.city.progress, cap = p.levelCap(), next = p.tierForLevel(cap);
+    this.ctx.ui.toast(next > 0 ? `A ${p.info.name} can build up to level ${cap}. Reach ${TIERS[next].name} to build higher` : 'Already at max height');
+  }
   setDroneType(k) {
+    if (!this.ctx.city.progress.droneUnlocked(k)) { this.lockedMsg(DRONE_TYPES[k].name, droneUnlockTier(k)); return; }
     this.droneType = k;
     this.ctx.ui.setDroneType(k);
     if (this.tool !== 'drone') this.setTool('drone');
   }
   setTool(t) {
+    if (!this.ctx.city.progress.toolUnlocked(t)) { this.lockedMsg(TOOLS[t].name, toolUnlockTier(t)); return; }
     this.tool = t;
     if (t === 'drone') this.ctx.ui.setDroneType(this.droneType);
     const col = new THREE.Color(TOOLS[t].color);
@@ -121,6 +134,7 @@ export class BuildMode {
     if (this.tool === 'drone') {
       const r = this.ctx.city.placeDrone(this.droneType, p.i, p.j);
       if (r === 'money') this.ctx.ui.toast('Insufficient credits');
+      else if (r === 'locked') this.lockedMsg(DRONE_TYPES[this.droneType].name, droneUnlockTier(this.droneType));
       else { this.ctx.audio.blip(620); this.ctx.ui.toast(`${DRONE_TYPES[this.droneType].name} deployed`, true); }
       return;
     }
@@ -190,12 +204,14 @@ export class BuildMode {
       const r = city.grow(p.i, p.j);
       if (r === 'money') this.ctx.ui.toast('Insufficient credits');
       else if (r === 'max') this.ctx.ui.toast('Already at max height');
+      else if (r === 'tier') this.heightMsg();
       else if (r) this.ctx.audio.blip(700);
       return;
     }
     if (!city.canPlace(this.tool, p.i, p.j)) return;
     const r = city.place(this.tool, p.i, p.j);
     if (r === 'money') this.ctx.ui.toast('Insufficient credits');
+    else if (r === 'locked') { this.lockedMsg(TOOLS[this.tool].name, toolUnlockTier(this.tool)); this.drag = null; }
     else if (r) this.ctx.audio.blip(TOOLS[this.tool].size === 2 ? 300 : 440);
   }
 
@@ -259,7 +275,7 @@ export class BuildMode {
     }
     let valid = true;
     if (this.tool === 'road') valid = city.canRoad(p.i, p.j);
-    else if (this.tool === 'grow') valid = !!b && b.level < MAX_LEVEL;
+    else if (this.tool === 'grow') valid = !!b && b.level < Math.min(MAX_LEVEL, city.progress.levelCap()) && b.type !== 'park' && b.type !== 'alley';
     else if (this.tool === 'bulldoze') valid = !!b || city.isRoad(p.i, p.j);
     else if (this.tool === 'drone') valid = true;
     else valid = city.canPlace(this.tool, p.i, p.j);
@@ -279,7 +295,12 @@ export class BuildMode {
         if (y.power) s += ` · ${y.power > 0 ? '+' : ''}${y.power} MW`;
         s += conn ? '' : ' · NO ROAD ACCESS';
       }
-      if (this.tool === 'grow') s += b.level < MAX_LEVEL ? ` — grow ¢${city.growCost(b)}${b.owned ? '' : ' (claims it)'}` : ' — max height';
+      if (this.tool === 'grow') {
+        const cap = city.progress.levelCap();
+        if (b.level >= MAX_LEVEL) s += ' — max height';
+        else if (b.level >= cap) s += ` — your city's height limit (reach ${TIERS[city.progress.tierForLevel(cap)]?.name || 'the next tier'})`;
+        else s += ` — grow ¢${city.growCost(b)}${b.owned ? '' : ' (claims it)'}`;
+      }
       this.ctx.ui.setInfo(s);
     } else if (this.tool !== 'grow' && this.tool !== 'bulldoze') {
       this.ctx.ui.setInfo(`${t.name} — ¢${t.cost}`);

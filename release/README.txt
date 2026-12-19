@@ -1,4 +1,4 @@
-NEON SPRAWL  v1.3.0
+NEON SPRAWL  v1.4.0
 ===================
 A dark-neon cyberpunk city builder. Build an endless megacity from above, then walk or
 drive its rain-soaked streets.
@@ -28,6 +28,9 @@ FIRST STEPS
 - Click NEW WORLD, give your city a name, and press "Jack in".
 - You start in an empty district with one Fusion Core. Lay roads (1), then build homes (2)
   and offices (3) next to them. Watch the POWER stat: build more Fusion Cores (5) when it turns red.
+- The GOALS panel on the left shows your city tier and corp contracts. Reach 400 residents
+  to become a Block and unlock new buildings. Greyed-out tools with a padlock open at a
+  later tier. Contracts pay credits; the X button swaps one for another offer.
 - Press F to walk the streets, V to drive, B to return to the builder.
 - Press E near a robot or a gang member to talk to them.
 
@@ -35,7 +38,7 @@ CONTROLS
 --------
 Build:  Left click place / drag    Right-drag orbit    WASD pan (Shift = fast)
         Q/E rotate    Mouse wheel zoom    1-9, 0, - build tools    N drone
-        G grow    X demolish
+        G grow    X demolish    J goals panel
 Walk:   WASD move    Mouse look    Shift run    Space jump (twice = double jump)
         Left click fire    Right click aim    1-5 / wheel weapons    R reload
         Q dash    E talk    X optic overlay    M clear map marker    V summon car

@@ -4,20 +4,20 @@ A dark-neon cyberpunk city builder that runs in the browser. Raise towers, fusio
 above, then drop to street level and **walk** or **drive** through an endless rain-soaked megacity. The sprawl
 keeps generating dense city in every direction as you move.
 
-## Download and play (v1.3.0)
+## Download and play (v1.4.0)
 
-1. Download [`releases/NeonSprawl-v1.3.0.zip`](releases/NeonSprawl-v1.3.0.zip) (about 240 KB).
+1. Download [`releases/NeonSprawl-v1.4.0.zip`](releases/NeonSprawl-v1.4.0.zip) (about 265 KB).
 2. Unzip it anywhere and double-click **`Play Neon Sprawl.html`**.
 
 That's it: it runs in your browser straight from the folder, with no install, launcher or internet
 connection. Best in an up-to-date Chrome, Edge or Firefox. `README.txt` in the zip covers controls and
 troubleshooting. If it stutters on a laptop, set **Settings → Graphics quality** to Low or Medium.
 
-## Windows desktop app (v1.3.0)
+## Windows desktop app (v1.4.0)
 
 A standalone Windows build wraps the same game in Electron: its own window, no browser needed.
 
-1. Extract `NeonSprawl-v1.3.0-win64.zip` (right-click → Extract All).
+1. Extract `NeonSprawl-v1.4.0-win64.zip` (right-click → Extract All).
 2. Run **`Neon Sprawl.exe`**. The build isn't code-signed, so on first launch SmartScreen may say
    "Windows protected your PC": click **More info → Run anyway**.
 
@@ -55,7 +55,8 @@ Bump `version` in `package.json` and `VERSION` in `src/config.js` together; the 
 
 ## Landing page and saves
 
-- **New World**: pick a name and a seed (same seed, same city), and optionally Sandbox for unlimited credits.
+- **New World**: pick a name and a seed (same seed, same city), and optionally Sandbox for unlimited credits
+  and every building unlocked.
   You start in a cleared district with one fusion core, surrounded by endless generated sprawl.
 - **Continue / Load World**: every city is a save slot in this browser. Each slot can be loaded, exported to a
   `.json` file, or deleted.
@@ -67,7 +68,7 @@ Bump `version` in `package.json` and `VERSION` in `src/config.js` together; the 
 
 | Mode | Controls |
 |------|----------|
-| **Build** | LMB place / drag · RMB-drag orbit · WASD pan (Shift = fast) · Q/E rotate · wheel zoom · `1`–`9`, `0`, `-` build tools · `G` grow · `X` demolish |
+| **Build** | LMB place / drag · RMB-drag orbit · WASD pan (Shift = fast) · Q/E rotate · wheel zoom · `1`–`9`, `0`, `-` build tools · `G` grow · `X` demolish · `J` goals panel |
 | **Walk** (`F`) | WASD move · Shift run · Space jump, Space again in mid-air for a kinetic double jump · `Q` reflex dash · `E` talk · `M` clear marker · `X` optic overlay · mouse look · `V` summon car |
 | **Drive** (`V`) | W/S throttle/brake · A/D steer · Space drift · Shift boost · `C` camera · `X` optic overlay · `F` step out |
 | Anywhere | `B` builder · `Esc` menu · `H` hide HUD · `P` quick save |
@@ -153,12 +154,38 @@ On foot your **optic implant** scans whatever you look at: owner corp, height, o
 Only buildings **you** own count toward population, jobs, power and income. The generated sprawl is
 scenery until you claim it.
 
+## City tiers and corp contracts
+
+Your city grows from a Squat into a Megacity. The **goals panel** on the left in build mode (`J` to hide or
+show it) shows your tier, what the next one needs and unlocks, and your corp contracts.
+
+| Tier | Needs | Unlocks | Max tower level |
+|------|-------|---------|-----------------|
+| Squat | (start) | Road, Hab Stack, Corp Tower, Fusion Core, Neon Plaza, Holo-Ad, solo Air Taxi | 3 |
+| Block | 400 residents | Chrome Clinic, Drone Hub, duo Air Taxi · ¢5,000 grant | 3 |
+| District | 1,500 residents, ¢12/s, 2 contracts | Data Spire, Enforcer Scanner · ¢15,000 | 4 |
+| Borough | 5,000 residents, ¢40/s, 5 contracts | Arcology, Uplink Array · ¢40,000 | 5 |
+| Metroplex | 12,000 residents, ¢90/s, 9 contracts | Transport Ferry · ¢100,000 | 6 |
+| Megacity | 30,000 residents, ¢200/s, 14 contracts | ¢250,000, +10% income | 6 |
+
+Every tier also adds 4% to your income. Tiers are never lost once reached.
+
+**Corp contracts**: three offers at a time, each from one of the city's corps with a credit reward. Goals
+include housing residents, providing jobs, keeping spare power, an income target, running a number of one
+building type, growing towers to your height limit, deploying drones, laying roads and running courier
+jobs for the street gangs (on foot, talk to a gang and take a job). Finished contracts pay at once and a
+new offer replaces them; ✕ swaps an offer for another for 10% of its reward.
+
+**Sandbox** worlds have every tool, drone and height unlocked from the start. Cities saved by v1.3.0 or
+earlier load at the tier their residents and income already earn.
+
 ## Code layout
 
 ```
 index.html, css/style.css   landing page, HUD, menus, import map
 src/main.js                 renderer, post FX (bloom, grade, glitch, optic overlay), title/loading/game states
 src/city.js                 infinite chunked city: seeded street layout, streaming, editing, economy, save format
+src/progression.js          city tiers, unlocks, height limits, corp contracts (pure logic, tested headless)
 src/buildings.js            procedural generators for every structure + holograms
 src/materials.js            canvas-generated windows, server LEDs, signs, ads, data streams; shared materials
 src/world.js                smog sky, skyline that follows you, rain, searchlights
@@ -171,6 +198,7 @@ src/markers.js              map marker / courier drop point
 src/textures.js             generated surface textures (facades, asphalt, paving...) and world-space mapping
 src/districts.js, landmarks.js   named districts with themes; beacons marking their centres
 tools/build.mjs             release build (esbuild bundle, offline fonts, zip)
+tools/test/                 headless tests: node tools/test/run.mjs (needs `npm install`)
 tools/build-win.mjs         Windows desktop build (Electron runtime + branded exe via resedit)
 desktop/                    Electron shell (main.js), app icon
 release/README.txt          player-facing readme shipped in the zip

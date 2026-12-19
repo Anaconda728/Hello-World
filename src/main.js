@@ -170,7 +170,19 @@ const ui = new UI({
   },
   exportSave: () => Saves.exportFile(snapshot(), slot?.name),
   quit: () => { saveGame(false); setPaused(false); goTitle(); },
+  toggleGoals: () => toggleGoals(),
+  declineContract: (id) => {
+    const r = city.progress.decline(id);
+    if (r === 'money') ui.toast('Insufficient credits to decline');
+    else if (r === 'none') ui.toast('No other contracts on offer right now');
+    else if (r) { audio.blip(300); ui.setProgress(city.progress, city.sandbox); }
+  },
 });
+function toggleGoals() {
+  prefs.goalsHidden = !prefs.goalsHidden;
+  savePrefs(prefs);
+  ui.setGoalsCollapsed(prefs.goalsHidden);
+}
 ctx.ui = ui;
 
 const build = new BuildMode(ctx);
@@ -292,7 +304,10 @@ function applyToggle(id, v) {
   if (id === 'rain') { world.rain.visible = v; audio.setRain(v); }
   if (id === 'sound') audio.setEnabled(v);
   if (id === 'fx') { prefs.fx = v; bloom.enabled = v && QUALITY[prefs.quality].bloom; }
-  if (id === 'sandbox') { city.sandbox = v; city.changed = true; }
+  if (id === 'sandbox') {
+    city.sandbox = v; city.changed = true;
+    if (!city.progress.toolUnlocked(build.tool)) build.setTool('road');
+  }
   if (id !== 'sandbox') { prefs[id] = v; savePrefs(prefs); }
   ui.setToggle(id, v);
 }
@@ -301,7 +316,7 @@ applyQuality();
 
 // ---------------------------------------------------------------- saving
 function slotMeta(name, seed, stats = {}) {
-  return { name, seed, pop: stats.pop || 0, credits: stats.credits || 0 };
+  return { name, seed, pop: stats.pop || 0, credits: stats.credits || 0, tier: stats.tier ?? null };
 }
 function snapshot() {
   const s = city.stats();
@@ -309,7 +324,7 @@ function snapshot() {
   return {
     v: 2, name: slot?.name || 'Sprawl', city: city.serialize(),
     player: { mode, x: f.x, z: f.z, yaw: build.yaw, dist: build.dist, marker: marker.active },
-    stats: { pop: s.pop, credits: Math.floor(city.credits) },
+    stats: { pop: s.pop, credits: Math.floor(city.credits), tier: city.progress.tier },
   };
 }
 function saveGame(announce) {
@@ -360,11 +375,27 @@ function startGame(p, fresh) {
   build.yaw = build.smooth.yaw = p.yaw ?? Math.PI * 0.25;
   build.dist = build.smooth.dist = p.dist ?? 220;
   ui.setToggle('sandbox', city.sandbox);
+  ui.goalsKey = null;
+  ui.setGoalsCollapsed(!!prefs.goalsHidden);
+  if (!city.progress.toolUnlocked(build.tool)) build.setTool('road');
+  if (!city.progress.droneUnlocked(build.droneType)) build.droneType = 'taxi1';
   mode = null;
   state = 'loading';
   setMode('build');
   ui.setLoading(true, 0, fresh ? 'generating the sprawl…' : 'restoring your city…');
   if (fresh) saveTimer = 9; // first autosave soon
+}
+// tier reached / contract completed (queued by city.progress during the economy tick)
+function progressEvent(ev) {
+  if (ev.type === 'tier') {
+    const sub = [ev.grant ? `+¢${ev.grant.toLocaleString('en-US')} grant` : '', ev.unlocks.length ? 'unlocked: ' + ev.unlocks.join(', ') : ''].filter(Boolean).join(' · ');
+    ui.alert(`◆ CITY TIER: ${ev.name.toUpperCase()}`, sub, true);
+    audio.blip(880); setTimeout(() => audio.blip(1320), 140);
+    saveTimer = Math.max(saveTimer, 18); // autosave soon after a milestone
+  } else if (ev.type === 'contract') {
+    ui.toast(`✔ Contract complete: ${ev.corp} · ${ev.title}${ev.reward ? ` · +¢${ev.reward.toLocaleString('en-US')}` : ''}`, true);
+    audio.blip(1100);
+  }
 }
 function goTitle() {
   state = 'title';
@@ -458,6 +489,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyV') setMode('drive');
   else if (e.code === 'KeyH') document.body.classList.toggle('hide-hud');
   else if (e.code === 'KeyP') saveGame(true);
+  else if (e.code === 'KeyJ') toggleGoals();
   else if (e.code === 'KeyM' && marker.active) { marker.clear(); ui.toast('Marker cleared'); }
   else if (deathT > 0) return;
   else if (mode === 'walk' && /^Digit[1-5]$/.test(e.code)) combat.select(+e.code.slice(5) - 1);
@@ -582,9 +614,10 @@ function tick() {
       econTimer = 0;
       const grown = city.tickEconomy(prefs.growth);
       if (grown && mode === 'build' && Math.random() < 0.15) ui.toast('Your district grows upward…', true);
+      for (const ev of city.progress.drain()) progressEvent(ev);
     }
     statTimer += dt;
-    if (statTimer > 0.25) { statTimer = 0; ui.setStats(city.credits, city.stats(), city.sandbox); }
+    if (statTimer > 0.25) { statTimer = 0; ui.setStats(city.credits, city.stats(), city.sandbox); ui.setProgress(city.progress, city.sandbox); }
     saveTimer += dt;
     if (saveTimer > 20 && city.changed) { saveTimer = 0; saveGame(false); }
 
@@ -640,6 +673,7 @@ function tick() {
     if (arrived) {
       if (arrived.kind === 'job') {
         if (!city.sandbox) city.credits += arrived.reward;
+        city.progress.count('courier');
         ui.alert('✔ DELIVERY COMPLETE', `+¢${arrived.reward} from the ${arrived.gang}`);
         audio.blip(1100);
       } else ui.toast(`Arrived: ${arrived.label.toLowerCase()}`, true);
