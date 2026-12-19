@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.5.0
+
+- **Citizen needs**: residents need power, safety and nightlife from the start, health from Block and net
+  access from District. Each district of your city is judged on the services built inside it: Enforcer
+  drones, Chrome Clinics and Neon Plazas keep it safe; Holo-Ads, plazas and Arcologies are its nightlife;
+  clinics keep it healthy; Data Spires, Uplink Arrays and Drone Hubs keep it online.
+- **Approval** (new top-bar stat): the residents-weighted average of how well needs are covered. It scales
+  income from 85% to 115%, District needs 40%, Borough 55%, Metroplex 65% and Megacity 70%, and districts
+  under 45% stop auto-growing.
+- **Gang takeovers**: from Block on, the street crew whose turf a district sits on moves in when its safety
+  coverage drops under 75%. You're warned at 50% influence; at 100% they hold the district: safety counts as
+  zero, growth stops, up to 40% of income goes to their protection racket, armed crews hang out on your
+  streets there and shoot on sight, ambushes are four times as likely, and its beacon and minimap streets
+  turn the crew's colour.
+- **Pushing them back**: deploy Enforcer drones in the district, build safety services, or take crew
+  members down on foot (each one loosens their grip, wiping out an occupying crew more so). The district is
+  freed when their influence falls to 30%.
+- **New contracts**: Turf war (retake a held district, pays extra), Public image (raise approval), Civic
+  services (raise a need's coverage) and Street sweep (take down gang members on foot).
+- **Goals panel**: new City life section with a bar per need, a hint naming the shortest need and what
+  fixes it, and a Turf list of districts under pressure with each crew's grip and trend. The district panel
+  shows when you're on gang-held streets. Reaching a tier announces any new need.
+- **Sandbox** stays forgiving: no income penalty and gangs never take districts.
+- **Saves**: v1.4.0 and older cities load straight in with quiet streets and three minutes of calm before
+  the crews start sizing them up. Their tier is kept.
+- Headless tests for needs, approval, takeovers, retaking, contracts and save migration
+  (`tools/test/living.test.mjs`).
+
 ## 1.4.0
 
 - **City tiers**: your city now grows through six tiers: Squat, Block, District, Borough, Metroplex and

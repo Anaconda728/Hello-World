@@ -4,20 +4,20 @@ A dark-neon cyberpunk city builder that runs in the browser. Raise towers, fusio
 above, then drop to street level and **walk** or **drive** through an endless rain-soaked megacity. The sprawl
 keeps generating dense city in every direction as you move.
 
-## Download and play (v1.4.0)
+## Download and play (v1.5.0)
 
-1. Download [`releases/NeonSprawl-v1.4.0.zip`](releases/NeonSprawl-v1.4.0.zip) (about 265 KB).
+1. Download [`releases/NeonSprawl-v1.5.0.zip`](releases/NeonSprawl-v1.5.0.zip) (about 270 KB).
 2. Unzip it anywhere and double-click **`Play Neon Sprawl.html`**.
 
 That's it: it runs in your browser straight from the folder, with no install, launcher or internet
 connection. Best in an up-to-date Chrome, Edge or Firefox. `README.txt` in the zip covers controls and
 troubleshooting. If it stutters on a laptop, set **Settings → Graphics quality** to Low or Medium.
 
-## Windows desktop app (v1.4.0)
+## Windows desktop app (v1.5.0)
 
 A standalone Windows build wraps the same game in Electron: its own window, no browser needed.
 
-1. Extract `NeonSprawl-v1.4.0-win64.zip` (right-click → Extract All).
+1. Extract `NeonSprawl-v1.5.0-win64.zip` (right-click → Extract All).
 2. Run **`Neon Sprawl.exe`**. The build isn't code-signed, so on first launch SmartScreen may say
    "Windows protected your PC": click **More info → Run anyway**.
 
@@ -163,21 +163,53 @@ show it) shows your tier, what the next one needs and unlocks, and your corp con
 |------|-------|---------|-----------------|
 | Squat | (start) | Road, Hab Stack, Corp Tower, Fusion Core, Neon Plaza, Holo-Ad, solo Air Taxi | 3 |
 | Block | 400 residents | Chrome Clinic, Drone Hub, duo Air Taxi · ¢5,000 grant | 3 |
-| District | 1,500 residents, ¢12/s, 2 contracts | Data Spire, Enforcer Scanner · ¢15,000 | 4 |
-| Borough | 5,000 residents, ¢40/s, 5 contracts | Arcology, Uplink Array · ¢40,000 | 5 |
-| Metroplex | 12,000 residents, ¢90/s, 9 contracts | Transport Ferry · ¢100,000 | 6 |
-| Megacity | 30,000 residents, ¢200/s, 14 contracts | ¢250,000, +10% income | 6 |
+| District | 1,500 residents, ¢12/s, 2 contracts, 40% approval | Data Spire, Enforcer Scanner · ¢15,000 | 4 |
+| Borough | 5,000 residents, ¢40/s, 5 contracts, 55% approval | Arcology, Uplink Array · ¢40,000 | 5 |
+| Metroplex | 12,000 residents, ¢90/s, 9 contracts, 65% approval | Transport Ferry · ¢100,000 | 6 |
+| Megacity | 30,000 residents, ¢200/s, 14 contracts, 70% approval | ¢250,000, +10% income | 6 |
 
 Every tier also adds 4% to your income. Tiers are never lost once reached.
 
 **Corp contracts**: three offers at a time, each from one of the city's corps with a credit reward. Goals
 include housing residents, providing jobs, keeping spare power, an income target, running a number of one
 building type, growing towers to your height limit, deploying drones, laying roads and running courier
-jobs for the street gangs (on foot, talk to a gang and take a job). Finished contracts pay at once and a
-new offer replaces them; ✕ swaps an offer for another for 10% of its reward.
+jobs for the street gangs (on foot, talk to a gang and take a job), plus from v1.5.0 retaking a gang-held
+district, raising approval, covering a citizen need and taking gang members down on foot. Finished contracts
+pay at once and a new offer replaces them; ✕ swaps an offer for another for 10% of its reward.
 
 **Sandbox** worlds have every tool, drone and height unlocked from the start. Cities saved by v1.3.0 or
 earlier load at the tier their residents and income already earn.
+
+## Living city
+
+Your citizens have needs, and each district of your city (the named neighbourhoods with beacons) is judged
+on its own: services only help the district they stand in. The **City life** section of the goals panel
+shows how well each need is covered across your city, which one is shortest and what fixes it.
+
+| Need | From | Covered by |
+|------|------|------------|
+| Power | Squat | Fusion Cores (the grid is shared city-wide) |
+| Safety | Squat | Enforcer drones deployed in the district (1,500 residents each), Chrome Clinics, Neon Plazas, Arcologies, a little from Corp Towers |
+| Nightlife | Squat | Holo-Ads, Neon Plazas, Arcologies |
+| Health | Block | Chrome Clinics, Arcologies |
+| Net access | District | Data Spires, Uplink Arrays, Drone Hubs, Arcologies |
+
+Levelled-up services cover more residents, and every district gets a little for free. **Approval** (top bar)
+is the average coverage, weighted by residents. It scales income from 85% to 115%, District and higher
+tiers need a minimum approval, and districts under 45% stop auto-growing.
+
+**Gangs**: from Block on, the five street crews move in on any district of 300+ residents whose safety
+coverage is under 75%. Each district has its crew (the one whose turf it sits on). The **Turf** list shows
+their grip and whether it's rising; at 50% you're warned, and at 100% (about six minutes of total neglect)
+the crew holds the district: its safety counts as zero, its buildings stop growing, up to 40% of your
+income goes to their protection racket, its beacon and minimap streets turn the crew's colour, and armed
+crews hang out on your streets there and open fire when you come close. Ambushes are four times as likely
+there on foot. Push them back by deploying Enforcer drones in the district, building safety services, or
+taking crew members down on foot (each one loosens their grip; wiping out a whole crew more so). A
+district is free again once their grip falls to 30%, and a Turf war contract pays extra for it.
+
+Squats are left alone, and **Sandbox** worlds never lose districts. Cities from v1.4.0 or earlier load with
+quiet streets and three minutes of calm before the crews start sizing them up.
 
 ## Code layout
 
@@ -186,6 +218,8 @@ index.html, css/style.css   landing page, HUD, menus, import map
 src/main.js                 renderer, post FX (bloom, grade, glitch, optic overlay), title/loading/game states
 src/city.js                 infinite chunked city: seeded street layout, streaming, editing, economy, save format
 src/progression.js          city tiers, unlocks, height limits, corp contracts (pure logic, tested headless)
+src/living.js               citizen needs, approval, gang influence and takeovers per district (pure logic, tested)
+src/crews.js                the five street crews and whose turf each tile is
 src/buildings.js            procedural generators for every structure + holograms
 src/materials.js            canvas-generated windows, server LEDs, signs, ads, data streams; shared materials
 src/world.js                smog sky, skyline that follows you, rain, searchlights

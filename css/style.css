@@ -412,3 +412,28 @@ body.mode-walk #territory, body.mode-drive #territory { top: 150px; }
 #alert.good small { color: #bff9ff; }
 #alert.good.show { animation: alertIn 4.5s forwards; }
 @media (max-width: 1150px) { #goals { top: 292px; max-height: calc(100vh - 410px); } }
+
+/* ---------------------------------------------------------- living city: needs, approval, turf (v1.5) */
+.stat.appr { cursor: pointer; pointer-events: auto; }
+.stat b.good, #goals .gsec span.good { color: #39ff9c; text-shadow: 0 0 8px rgba(57, 255, 156, 0.6); }
+.stat b.meh, #goals .gsec span.meh { color: var(--amber); }
+#goals .gsec span.bad { color: #ff4060; }
+.need { margin: 3px 0; }
+.need .rl { display: flex; justify-content: space-between; color: var(--dim); }
+.need .rl i { font-style: normal; display: inline-block; width: 14px; text-align: center; color: var(--text); }
+.need .rl b { font-weight: normal; color: var(--text); }
+.need.good .gbar i { background: #39ff9c; box-shadow: 0 0 6px #39ff9c; }
+.need.meh .gbar i { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+.need.bad .gbar i { background: #ff4060; box-shadow: 0 0 6px #ff4060; }
+.need.bad .rl b { color: #ff4060; }
+.need.off { opacity: 0.4; }
+.need.off .rl b { font-size: 10px; color: var(--dim); }
+#l-hint { color: var(--amber); margin-top: 4px; line-height: 1.35; font-size: 11px; }
+#goals .gsec.turf { color: #ff4060; }
+.turf { padding: 4px 6px; margin-bottom: 4px; border-left: 2px solid var(--gc, #ff4060); background: rgba(255, 40, 72, 0.04); }
+.turf .rl { display: flex; justify-content: space-between; color: var(--text); }
+.turf .rl b { font-weight: normal; color: var(--gc, #ff4060); }
+.turf .tg { color: var(--gc, #ff4060); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+.turf .gbar i { background: var(--gc, #ff4060); box-shadow: 0 0 6px var(--gc, #ff4060); }
+.turf.held { background: rgba(255, 40, 72, 0.12); animation: blinkbad 2.4s infinite steps(2); }
+#district.held { border-color: #ff4060; }

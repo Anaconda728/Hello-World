@@ -1,4 +1,4 @@
-NEON SPRAWL  v1.4.0  (Windows desktop edition)
+NEON SPRAWL  v1.5.0  (Windows desktop edition)
 ==============================================
 A dark-neon cyberpunk city builder. Build an endless megacity from above, then walk or
 drive its rain-soaked streets.
@@ -49,6 +49,9 @@ FIRST STEPS
   red, build another Fusion Core (5).
 - The GOALS panel (left, J) shows your city tier and corp contracts. Grow from a Squat into
   a Megacity to unlock new buildings, drones and taller towers.
+- CITY LIFE in the goals panel shows what your citizens need; keep APPROVAL (top bar) up.
+  From Block on, gangs take districts with poor safety: win them back with Enforcer drones,
+  clinics and plazas, or take their crews down on foot.
 - F to walk, V to drive, B back to the builder. E near a robot or gang member to talk.
 
 IF IT RUNS SLOWLY

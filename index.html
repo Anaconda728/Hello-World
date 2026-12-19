@@ -50,7 +50,7 @@
           <span class="row"><input id="nw-seed" inputmode="numeric" /><button id="nw-reroll" title="Random seed">⟳</button></span>
         </label>
         <label class="chk"><input type="checkbox" id="nw-sandbox" /> Sandbox (unlimited credits, everything unlocked)</label>
-        <p class="dim">The sprawl is endless. Every direction keeps generating dense city. You start with a cleared district and one fusion core at the centre, and grow it from a Squat into a Megacity: each tier unlocks new buildings, drones and taller towers. Corp contracts pay you to hit goals along the way.</p>
+        <p class="dim">The sprawl is endless. Every direction keeps generating dense city. You start with a cleared district and one fusion core at the centre, and grow it from a Squat into a Megacity: each tier unlocks new buildings, drones and taller towers. Corp contracts pay you to hit goals along the way. Keep your citizens powered, safe, entertained, healthy and online, or the street gangs will move in on the districts you neglect.</p>
         <div class="row"><button data-back>← Back</button><button class="primary" id="nw-start">Jack in ▶</button></div>
       </div>
 
@@ -73,6 +73,7 @@
         <div class="stat"><label>Jobs</label><b id="st-jobs">0</b></div>
         <div class="stat"><label>Power</label><b id="st-power">0</b></div>
         <div class="stat"><label>Income</label><b id="st-income">0</b></div>
+        <div class="stat appr" id="st-apprbox" title="Citizen approval · J shows city life"><label>Approval</label><b id="st-approval">100%</b></div>
         <div class="stat tier" id="st-tierbox" title="City tier · J shows goals"><label>City tier</label><b id="st-tier">Squat</b></div>
       </div>
       <div class="modes">
@@ -99,6 +100,11 @@
       <div class="gbody">
         <div class="gblurb" id="g-blurb"></div>
         <div id="g-next"></div>
+        <div class="gsec">City life <span id="l-sum"></span></div>
+        <div id="l-needs"></div>
+        <div id="l-hint"></div>
+        <div class="gsec turf">Turf <span id="l-turfsum"></span></div>
+        <div id="l-turf"></div>
         <div class="gsec">Corp contracts <span id="g-done"></span></div>
         <div id="g-contracts"></div>
       </div>

@@ -1,4 +1,4 @@
-NEON SPRAWL  v1.4.0
+NEON SPRAWL  v1.5.0
 ===================
 A dark-neon cyberpunk city builder. Build an endless megacity from above, then walk or
 drive its rain-soaked streets.
@@ -31,6 +31,11 @@ FIRST STEPS
 - The GOALS panel on the left shows your city tier and corp contracts. Reach 400 residents
   to become a Block and unlock new buildings. Greyed-out tools with a padlock open at a
   later tier. Contracts pay credits; the X button swaps one for another offer.
+- CITY LIFE (in the goals panel) shows what your citizens need: power, safety and nightlife,
+  then health and net access as you grow. Services only help the district they stand in.
+  Keep APPROVAL (top bar) up for more income and to reach the higher tiers.
+- From Block on, gangs move in on districts with poor safety and can take them over (see TURF).
+  Win them back with Enforcer drones, clinics and plazas, or take their crews down on foot.
 - Press F to walk the streets, V to drive, B to return to the builder.
 - Press E near a robot or a gang member to talk to them.
 

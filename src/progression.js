@@ -2,25 +2,28 @@
 // taller towers) and corp contracts to work toward. Pure logic with no rendering, so it can
 // be tested headless. The city owns one instance (city.progress); the HUD reads it.
 //
-// Later systems (citizen needs, gang control of neglected districts) can plug in by adding
-// contract kinds to KINDS and requirement fields to TIERS.
+// The living city (v1.5.0, living.js) plugs in here: an Approval requirement from District up,
+// new citizen needs listed with each tier's unlocks, and contracts to retake gang-held districts,
+// raise approval, cover a need or clear crews on foot.
 import { TOOLS, DRONE_TYPES, MAX_LEVEL, NO_ROAD_NEEDED } from './config.js';
 import { mulberry32 } from './rng.js';
+import { NEEDS } from './living.js';
 
 // Tier requirements: pop = residents, income = credits per second, contracts = corp contracts
-// completed. Reaching a tier is permanent and pays a one-off grant.
+// completed, approval = city approval % (living.js). Reaching a tier is permanent and pays a
+// one-off grant.
 export const TIERS = [
   { id: 'squat',     name: 'Squat',     blurb: 'a few blocks of hab stacks',      pop: 0,     income: 0,   contracts: 0,  grant: 0,      maxLevel: 3,
     tools: ['road', 'habitat', 'corp', 'powercore', 'plaza', 'billboard', 'drone', 'grow', 'bulldoze'], drones: ['taxi1'] },
   { id: 'block',     name: 'Block',     blurb: 'a neighbourhood with its own pulse', pop: 400,   income: 0,   contracts: 0,  grant: 5000,   maxLevel: 3,
     tools: ['clinic', 'dronehub'], drones: ['taxi2'] },
-  { id: 'district',  name: 'District',  blurb: 'corps start to notice you',        pop: 1500,  income: 12,  contracts: 2,  grant: 15000,  maxLevel: 4,
+  { id: 'district',  name: 'District',  blurb: 'corps start to notice you',        pop: 1500,  income: 12,  contracts: 2, approval: 40,  grant: 15000,  maxLevel: 4,
     tools: ['dataspire'], drones: ['enforcer'] },
-  { id: 'borough',   name: 'Borough',   blurb: 'a skyline of your own',            pop: 5000,  income: 40,  contracts: 5,  grant: 40000,  maxLevel: 5,
+  { id: 'borough',   name: 'Borough',   blurb: 'a skyline of your own',            pop: 5000,  income: 40,  contracts: 5, approval: 55,  grant: 40000,  maxLevel: 5,
     tools: ['arcology', 'uplink'], drones: [] },
-  { id: 'metroplex', name: 'Metroplex', blurb: 'a city-state on the corp map',     pop: 12000, income: 90,  contracts: 9,  grant: 100000, maxLevel: 6,
+  { id: 'metroplex', name: 'Metroplex', blurb: 'a city-state on the corp map',     pop: 12000, income: 90,  contracts: 9, approval: 65,  grant: 100000, maxLevel: 6,
     tools: [], drones: ['ferry'] },
-  { id: 'megacity',  name: 'Megacity',  blurb: 'the sprawl answers to you',        pop: 30000, income: 200, contracts: 14, grant: 250000, maxLevel: 6,
+  { id: 'megacity',  name: 'Megacity',  blurb: 'the sprawl answers to you',        pop: 30000, income: 200, contracts: 14, approval: 70, grant: 250000, maxLevel: 6,
     tools: [], drones: [] },
 ];
 export const MAX_TIER = TIERS.length - 1;
@@ -42,6 +45,8 @@ const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' 
 // Each kind: weight(tier, p) -> how likely it is offered (0 = never), make(r, tier, p, s) -> fields,
 // value(p, c, s) -> current progress toward c.target. `s` is the latest city.stats().
 const OWNABLE = ['habitat', 'corp', 'powercore', 'plaza', 'billboard', 'clinic', 'dronehub', 'dataspire', 'arcology', 'uplink'];
+// services short of 85% coverage (power has its own grid contract)
+const civicNeeds = (p) => p.city.living.activeNeeds().filter((n) => n.id !== 'power' && (p.city.living.coverage[n.id] ?? 1) < 0.85);
 const KINDS = {
   pop: {
     weight: () => 3,
@@ -115,6 +120,44 @@ const KINDS = {
     text: (c) => `Run ${plural(c.target, 'courier job')} for the street gangs (talk to a gang on foot).`,
     title: 'Off-the-books delivery',
   },
+  // ---- living city (v1.5.0)
+  retake: {
+    weight: (tier, p) => (p.city.living.occupied().length ? 6 : 0),
+    bonus: 1.6,
+    make: (r, tier, p) => {
+      const taken = new Set(p.contracts.filter((c) => c.kind === 'retake').map((c) => c.type));
+      const free = p.city.living.occupied().filter((d) => !taken.has(d.id));
+      const d = free.length ? r.pick(free) : p.city.living.occupied()[0];
+      return { type: d.id, name: d.name, gang: p.city.living.gangOf(d).name, target: 1 };
+    },
+    value: (p, c) => (p.city.living.isHeld(c.type) ? 0 : 1),
+    text: (c) => `Retake ${c.name} from the ${c.gang}: deploy enforcers, raise safety or take their crews down on foot.`,
+    title: 'Turf war',
+  },
+  approval: {
+    weight: (tier, p) => (tier >= 1 && p.city.living.approval < 0.88 ? 2 : 0),
+    make: (r, tier, p) => ({ target: Math.min(95, roundTo(p.city.living.approval * 100 + r.range(8, 15), 5)) }),
+    value: (p) => Math.round(p.city.living.approval * 100),
+    text: (c) => `Raise city approval to ${c.target}%.`,
+    title: 'Public image',
+  },
+  need: {
+    weight: (tier, p) => (civicNeeds(p).length ? 2 : 0),
+    make: (r, tier, p) => {
+      const n = r.pick(civicNeeds(p));
+      return { nid: n.id, need: n.name, target: Math.min(100, roundTo((p.city.living.coverage[n.id] ?? 0) * 100 + 20, 10)) };
+    },
+    value: (p, c) => Math.round((p.city.living.coverage[c.nid] ?? 1) * 100),
+    text: (c) => `Bring ${c.need.toLowerCase()} coverage to ${c.target}% across your city.`,
+    title: 'Civic services',
+  },
+  clear: {
+    weight: (tier) => (tier >= 1 ? 1.5 : 0),
+    make: (r, tier, p) => ({ base: p.counters.kills || 0, target: r.int(4, 6 + Math.min(tier, 4)) }),
+    value: (p, c) => (p.counters.kills || 0) - c.base,
+    text: (c) => `Take down ${plural(c.target, 'gang member')} on foot (any crew).`,
+    title: 'Street sweep',
+  },
 };
 export const CONTRACT_KINDS = Object.keys(KINDS);
 
@@ -125,7 +168,7 @@ export class Progression {
     this.city = city;
     this.tier = 0;
     this.completed = 0;          // corp contracts completed
-    this.counters = { roads: 0, courier: 0 };
+    this.counters = { roads: 0, courier: 0, kills: 0 };
     this.contracts = [];         // active offers
     this.nextId = 1;
     this.rngSeed = 1;
@@ -174,6 +217,7 @@ export class Progression {
     if (n.pop) out.push({ key: 'pop', label: 'Residents', value: s.pop, target: n.pop });
     if (n.income) out.push({ key: 'income', label: 'Income ¢/s', value: s.income, target: n.income });
     if (n.contracts) out.push({ key: 'contracts', label: 'Contracts', value: this.completed, target: n.contracts });
+    if (n.approval) out.push({ key: 'approval', label: 'Approval %', value: s.approval ?? 0, target: n.approval });
     for (const r of out) r.done = r.value >= r.target;
     return out;
   }
@@ -186,6 +230,7 @@ export class Progression {
       if (!this.sandbox) this.city.credits += t.grant;
       const unlocks = [...t.tools.map((k) => TOOLS[k].name), ...t.drones.map((k) => DRONE_TYPES[k].name)];
       if (t.maxLevel > TIERS[this.tier - 1].maxLevel) unlocks.push(`towers up to level ${t.maxLevel}`);
+      for (const nd of NEEDS) if (nd.tier === this.tier) unlocks.push(`citizens now need ${nd.name.toLowerCase()}`);
       this.events.push({ type: 'tier', tier: this.tier, name: t.name, grant: this.sandbox ? 0 : t.grant, unlocks });
       this.changed();
     }
@@ -208,7 +253,7 @@ export class Progression {
       const c = { id: this.nextId++, kind, corp: r.pick(CORPS), tier: this.tier, ...KINDS[kind].make(r, this.tier, this, s) };
       if (taken.has(kind + (c.type || ''))) continue;
       if (KINDS[kind].value(this, c, s) >= c.target) continue; // already met: not a goal
-      c.reward = roundTo((1500 + 2500 * this.tier) * r.range(0.8, 1.3), 100);
+      c.reward = roundTo((1500 + 2500 * this.tier) * r.range(0.8, 1.3) * (KINDS[kind].bonus || 1), 100);
       return c;
     }
     return null;
@@ -275,10 +320,11 @@ export class Progression {
   load(d) {
     this.tier = Math.max(0, Math.min(MAX_TIER, d.tier | 0));
     this.completed = Math.max(0, d.done | 0);
-    this.counters = { roads: 0, courier: 0, ...(d.counters || {}) };
+    this.counters = { roads: 0, courier: 0, kills: 0, ...(d.counters || {}) };
     this.nextId = d.next || 1;
     this.rngSeed = (d.rng >>> 0) || 1;
-    this.contracts = (d.contracts || []).filter((c) => KINDS[c.kind] && (c.kind !== 'own' || TOOLS[c.type])).slice(0, CONTRACT_SLOTS);
+    this.contracts = (d.contracts || []).filter((c) => KINDS[c.kind] && (c.kind !== 'own' || TOOLS[c.type])
+      && (c.kind !== 'need' || NEEDS.some((n) => n.id === c.nid))).slice(0, CONTRACT_SLOTS);
   }
   // Saves from before v1.4.0 have no progression: place the city at the highest tier its
   // residents and income already earn (contracts aside), without paying the grants again.

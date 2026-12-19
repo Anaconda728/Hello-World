@@ -2,6 +2,7 @@
 import { TOOLS, TOOL_ORDER, TILE, DRONE_TYPES, DRONE_ORDER, buildingYield } from './config.js';
 import { listSlots } from './saves.js';
 import { TIERS, MAX_TIER, toolUnlockTier, droneUnlockTier } from './progression.js';
+import { NEEDS } from './living.js';
 
 const $ = (id) => document.getElementById(id);
 const hexStr = (hex) => hex.toString(16).padStart(6, '0');
@@ -15,6 +16,10 @@ const HELP = {
 };
 const TYPE_COLORS = { alley: [120, 16, 30], park: [20, 90, 60], habitat: [255, 176, 46], corp: [46, 246, 255], arcology: [255, 43, 214], plaza: [57, 255, 156], billboard: [255, 94, 168], powercore: [255, 106, 46], dataspire: [57, 255, 156], dronehub: [158, 243, 255], clinic: [255, 94, 168], uplink: [138, 92, 255] };
 const MM = 72; // tiles shown across the minimap
+const hexRgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+const pct = (v) => Math.round(v * 100) + '%';
+// approval colour: red when citizens are unhappy, amber in between, green when they're content
+const moodClass = (v) => (v < 0.45 ? 'bad' : v < 0.7 ? 'meh' : 'good');
 
 function timeAgo(ts) {
   const s = (Date.now() - ts) / 1000;
@@ -44,6 +49,7 @@ export class UI {
     $('btn-menu').onclick = () => handlers.menu(true);
     $('g-toggle').onclick = (e) => { handlers.toggleGoals(); e.currentTarget.blur(); };
     $('st-tierbox').onclick = () => handlers.toggleGoals();
+    $('st-apprbox').onclick = () => handlers.toggleGoals();
     this.goalsKey = null;
     for (const id of ['rain', 'sound', 'fx', 'growth', 'sandbox']) {
       const el = $('tg-' + id);
@@ -239,18 +245,24 @@ export class UI {
   pickChoice(k) { this.dialogChoices[k]?.fn(); }
 
   // ---------------------------------------------------------------- districts
-  setDistrict(d, entered, home) {
+  setDistrict(d, entered, home, held = null) {
     const el = $('district');
-    if (this.dKey !== d.id + d.name) {
-      this.dKey = d.id + d.name;
+    const key = d.id + d.name + (held ? held.name : '');
+    if (this.dKey !== key) {
+      const sameDistrict = this.dKey && this.dKey.startsWith(d.id + d.name);
+      this.dKey = key;
+      if (sameDistrict) entered = false; // only changed hands
       el.style.setProperty('--dc', d.theme.color);
       el.querySelector('b').textContent = d.name;
-      el.querySelector('span').textContent = d.theme.label;
+      const sp = el.querySelector('span');
+      sp.textContent = held ? `⚠ held by ${held.name}` : d.theme.label;
+      sp.style.color = held ? held.css : '';
+      el.classList.toggle('held', !!held);
       if (entered) {
         const en = $('entering');
         en.style.setProperty('--dc', d.theme.color);
         en.querySelector('b').textContent = d.name;
-        en.querySelector('span').textContent = d.theme.label;
+        en.querySelector('span').textContent = held ? `⚠ ${held.name} turf` : d.theme.label;
         en.classList.remove('show');
         void en.offsetWidth;
         en.classList.add('show');
@@ -315,6 +327,9 @@ export class UI {
     $('st-pop').textContent = fmt(s.pop);
     $('st-jobs').textContent = fmt(s.jobs);
     $('st-income').textContent = '+¢' + fmt(s.income) + '/s';
+    const a = $('st-approval');
+    a.textContent = (s.approval ?? 100) + '%';
+    a.className = moodClass((s.approval ?? 100) / 100);
     const p = $('st-power');
     p.textContent = `${fmt(s.demand)}/${fmt(s.supply)} MW`;
     p.classList.toggle('bad', s.ratio < 1);
@@ -399,6 +414,54 @@ export class UI {
       row.querySelector('.gbar i').style.width = Math.min(100, (100 * v) / Math.max(1, c.target)).toFixed(1) + '%';
     }
   }
+  // ---------------------------------------------------------------- living city (v1.5.0)
+  // Citizen needs (coverage bars), the worst need's fix, and districts under gang pressure.
+  setLiving(L, sandbox) {
+    const active = L.activeNeeds();
+    const key = active.map((n) => n.id).join() + '|' + L.tier;
+    if (key !== this.lifeKey) {
+      this.lifeKey = key;
+      $('l-needs').innerHTML = NEEDS.map((n) => {
+        const on = active.includes(n);
+        return `<div class="need${on ? '' : ' off'}" data-k="${n.id}"><div class="rl"><span><i>${n.icon}</i> ${esc(n.name)}</span><b>${on ? '' : 'from ' + esc(TIERS[n.tier].name)}</b></div><div class="gbar"><i></i></div></div>`;
+      }).join('');
+    }
+    const sum = $('l-sum');
+    sum.textContent = `approval ${pct(L.approval)}`;
+    sum.className = moodClass(L.approval);
+    for (const n of active) {
+      const el = $('l-needs').querySelector(`[data-k="${n.id}"]`);
+      if (!el) continue;
+      const v = L.coverage[n.id] ?? 1;
+      el.querySelector('b').textContent = pct(v);
+      el.className = 'need ' + moodClass(v);
+      el.querySelector('.gbar i').style.width = (100 * v).toFixed(1) + '%';
+    }
+    const worst = L.worstNeed();
+    const hint = worst ? `${worst.need.name} is short: ${worst.hint}` : L.population ? 'Every need is covered. Your citizens are content.' : 'Build homes to bring in citizens.';
+    if ($('l-hint').textContent !== hint) $('l-hint').textContent = hint;
+    // turf: districts the crews are moving in on
+    const turf = L.turf().slice(0, 4);
+    const tk = turf.map((r) => r.id + (r.held ? 'H' : '')).join() + '|' + sandbox + '|' + (L.tier >= 1) + '|' + (L.grace > 0);
+    if (tk !== this.turfKey) {
+      this.turfKey = tk;
+      let msg = '';
+      if (!turf.length) msg = sandbox ? 'Sandbox: gangs never take over.' : L.tier < 1 ? 'Gangs leave a Squat alone. From Block on, they move in where safety is low.'
+        : L.grace > 0 ? 'The crews are sizing up your city.' : 'The streets are quiet.';
+      $('l-turf').innerHTML = msg ? `<p class="dim">${esc(msg)}</p>` : turf.map((r) => {
+        const g = L.gangOf(r);
+        return `<div class="turf${r.held ? ' held' : ''}" data-id="${esc(r.id)}" style="--gc:${g.css}"><div class="rl"><span>${esc(r.name)}</span><b></b></div><div class="tg">${esc(g.name)}${r.held ? ' hold it' : ''}</div><div class="gbar"><i></i></div></div>`;
+      }).join('');
+    }
+    const held = turf.filter((r) => r.held).length;
+    $('l-turfsum').textContent = held ? `${held} held` : '';
+    for (const row of $('l-turf').querySelectorAll('.turf')) {
+      const r = L.districts.get(row.dataset.id);
+      if (!r) continue;
+      row.querySelector('b').textContent = `${pct(r.inf)} ${r.trend > 0 ? '▲' : r.trend < 0 ? '▼' : ''}`;
+      row.querySelector('.gbar i').style.width = (100 * r.inf).toFixed(1) + '%';
+    }
+  }
   setInfo(text) {
     const el = $('info');
     if (!text) { el.classList.remove('show'); return; }
@@ -455,7 +518,9 @@ export class UI {
       let r = 7, g = 4, bl = 15;
       const loaded = city.chunkAt(i, j);
       if (city.isRoad(i, j)) {
+        const held = city.living?.heldAt(i, j);
         if (city.highways.onTile(i, j)) { r = 235; g = 235; bl = 245; }
+        else if (held) { const c = hexRgb(held.css); r = 30 + c[0] * 0.6; g = 20 + c[1] * 0.6; bl = 30 + c[2] * 0.6; } // gang turf
         else { const c = city.theme(i, j).rgb; r = 40 + c[0] * 0.38; g = 42 + c[1] * 0.38; bl = 60 + c[2] * 0.38; } // streets in the district's colour
       }
       else if (loaded) {

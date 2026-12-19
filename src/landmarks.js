@@ -31,8 +31,11 @@ export class Landmarks {
     this.key = '';
   }
 
-  make(d) {
-    const col = new THREE.Color(d.theme.color);
+  // A district held by a street crew shows the crew's colour and name on its beacon.
+  make(d, held) {
+    const color = held ? held.css : d.theme.color;
+    const label = held ? 'held by ' + held.name : d.theme.label;
+    const col = new THREE.Color(color);
     const g = new THREE.Group();
     const pillar = new THREE.Mesh(this.pillarGeo, new THREE.MeshBasicMaterial({
       color: col.clone().multiplyScalar(1.3), transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending,
@@ -41,17 +44,22 @@ export class Landmarks {
     const ringMat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false, fog: false });
     const r1 = new THREE.Mesh(this.ringGeo, ringMat), r2 = new THREE.Mesh(this.ringGeo, ringMat);
     r1.position.y = 150; r2.position.y = 215; r2.scale.setScalar(0.7);
-    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture(d.name, d.theme.label, d.theme.color), transparent: true, depthWrite: false, toneMapped: false, fog: false, color: new THREE.Color(1.5, 1.5, 1.5) }));
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture(d.name, label, color), transparent: true, depthWrite: false, toneMapped: false, fog: false, color: new THREE.Color(1.5, 1.5, 1.5) }));
     sign.scale.set(150, 37.5, 1);
     sign.position.y = 182;
     g.add(pillar, r1, r2, sign);
     g.position.set((d.i + 0.5) * TILE, 0, (d.j + 0.5) * TILE);
-    g.userData = { r1, r2 };
+    g.userData = { r1, r2, held: held ? held.name : '' };
     this.scene.add(g);
     return g;
   }
 
-  update(dt, t, seed, focus) {
+  heldBy(living, d) {
+    const r = living?.districts.get(d.id);
+    return r && r.held ? living.gangOf(r) : null;
+  }
+
+  update(dt, t, seed, focus, living = null) {
     const fi = Math.floor(focus.x / TILE), fj = Math.floor(focus.z / TILE);
     const near = centresNear(seed, fi, fj, 1);
     const key = seed + ':' + near[4].id;
@@ -64,7 +72,20 @@ export class Landmarks {
         g.traverse((o) => { if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
         this.items.delete(id);
       }
-      for (const [id, d] of want) if (!this.items.has(id)) this.items.set(id, this.make(d));
+      for (const [id, d] of want) if (!this.items.has(id)) this.items.set(id, this.make(d, this.heldBy(living, d)));
+      this.near = want;
+    }
+    // rebuild a beacon when its district changes hands (checked a few times a second)
+    this.heldT = (this.heldT || 0) - dt;
+    if (this.heldT <= 0 && this.near) {
+      this.heldT = 0.5;
+      for (const [id, d] of this.near) {
+        const g = this.items.get(id), held = this.heldBy(living, d);
+        if (!g || g.userData.held === (held ? held.name : '')) continue;
+        this.scene.remove(g);
+        g.traverse((o) => { if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
+        this.items.set(id, this.make(d, held));
+      }
     }
     for (const g of this.items.values()) {
       g.userData.r1.rotation.y += dt * 0.3;

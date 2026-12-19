@@ -13,6 +13,7 @@ import { mulberry32, randSeed, hash3, hashInt, vnoise } from './rng.js';
 import { Highways } from './highways.js';
 import { districtAt } from './districts.js';
 import { Progression } from './progression.js';
+import { Living } from './living.js';
 
 const mod = (a, n) => ((a % n) + n) % n;
 export const CORPS = ['Arasaki-Kemp', 'Omnidyne', 'Helix Biotic', 'Vantablack Sys', 'Kuroshio Heavy', 'Neural+', 'Sunward Orbital', 'Mirrorgate', 'Tessellate', 'Black Lotus', 'Cobalt Meridian', 'Zentek'];
@@ -62,6 +63,7 @@ export class City {
     this.credits = 30000;
     this.sandbox = false;
     this.progress = new Progression(this);
+    this.living = new Living(this);
     this.changed = false;
     this.version = 0; // bumps on any visible change (minimap refresh)
   }
@@ -576,14 +578,16 @@ export class City {
     for (const d of this.placedDrones) bonus += DRONE_TYPES[d.type].bonus;
     const ratio = demand > 0 ? Math.min(1, supply / demand) : 1;
     const base = (pop * 0.002 + Math.min(pop, jobs) * 0.004 + jobs * 0.001 + bonus) * (0.25 + 0.75 * ratio);
-    const income = Math.round(base * this.progress.incomeMult()); // tier tax breaks
+    // tier tax breaks, citizen approval and gang protection rackets (living.js)
+    const income = Math.round(base * this.progress.incomeMult() * this.living.incomeMult());
     this.power = { supply, demand, ratio };
-    return { pop, jobs, income, supply, demand, ratio, count };
+    return { pop, jobs, income, supply, demand, ratio, count, approval: Math.round(this.living.approval * 100) };
   }
 
   tickEconomy(autoGrowth) {
     const s = this.stats();
     this.credits += s.income;
+    this.living.update(s, 1); // needs, approval, gang influence (sets s.approval)
     this.progress.update(s); // tiers + contracts; events are drained by the HUD
     this.refreshWarnings();
     if (!autoGrowth || s.ratio < 1) return null;
@@ -591,6 +595,7 @@ export class City {
     for (const id of this.owned) {
       const b = this.buildings.get(id);
       if (!b || b.level >= this.progress.levelCap() || b.type === 'plaza' || !this.connected(b) || !this.chunkAt(b.i, b.j)?.meshes.length) continue;
+      if (!this.living.growthOk(b)) continue; // unhappy or gang-held districts stall
       let score = 0;
       for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) {
         const o = this.buildingAt(b.i + a, b.j + c);
@@ -633,7 +638,7 @@ export class City {
       chunks[c.key] = { r, b };
     }
     const drones = this.placedDrones.map((d) => [d.type, d.i, d.j, d.seed]);
-    return { v: 2, seed: this.seed, freeZone: this.freeZone, credits: Math.floor(this.credits), sandbox: this.sandbox, chunks, drones, p: this.progress.serialize() };
+    return { v: 2, seed: this.seed, freeZone: this.freeZone, credits: Math.floor(this.credits), sandbox: this.sandbox, chunks, drones, p: this.progress.serialize(), l: this.living.serialize() };
   }
   load(data) {
     this.reset(data.seed, { freeZone: data.freeZone !== false });
@@ -658,5 +663,8 @@ export class City {
     // v1.4.0 progression; older saves are placed at the tier they have already earned
     if (data.p) this.progress.load(data.p);
     else this.progress.migrate(this.stats());
+    // v1.5.0 living city; older saves start with quiet streets and a short grace period
+    this.living.load(data.l);
+    this.living.compute(this.stats());
   }
 }

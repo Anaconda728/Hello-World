@@ -222,6 +222,12 @@ ctx.combat = combat;
 gangs.combat = combat;
 drones.combat = combat;
 gangs.onTaunt = (g, line) => { if (mode === 'walk') ui.toast(`${g.gang.name}: “${line}”`); };
+// taking crews down on foot pushes gangs out of your districts (living.js)
+gangs.onKill = (g, m) => { if (state === 'game') city.living.gangKill(m.pos.x, m.pos.z); };
+gangs.onCrewWiped = (g) => {
+  const r = state === 'game' ? city.living.crewWiped(g.occ) : null;
+  if (r) ui.toast(`${g.gang.name} crew driven off the streets of ${r.name}${r.held ? ` · their grip: ${Math.round(r.inf * 100)}%` : ''}`, true);
+};
 
 function respawn() {
   // wake up at the nearest Chrome Clinic (or the district centre) with a medical bill
@@ -396,6 +402,21 @@ function progressEvent(ev) {
     ui.toast(`✔ Contract complete: ${ev.corp} · ${ev.title}${ev.reward ? ` · +¢${ev.reward.toLocaleString('en-US')}` : ''}`, true);
     audio.blip(1100);
   }
+}
+// gangs moving in on / taking / losing your districts (queued by city.living)
+function livingEvent(ev) {
+  if (ev.type === 'pressure') {
+    ui.toast(`⚠ The ${ev.gang} are moving in on ${ev.district}. Raise safety there before they take it.`);
+    audio.blip(220);
+  } else if (ev.type === 'takeover') {
+    ui.alert(`⚠ TURF LOST: ${ev.district.toUpperCase()}`, `The ${ev.gang} run it now · income cut, no growth · retake it with enforcers, services or on foot`);
+    audio.blip(160); setTimeout(() => audio.blip(120), 160);
+    glitch = 0.5;
+  } else if (ev.type === 'liberated') {
+    ui.alert(`✔ ${ev.district.toUpperCase()} RETAKEN`, `The ${ev.gang} have been pushed out`, true);
+    audio.blip(880);
+  }
+  saveTimer = Math.max(saveTimer, 18);
 }
 function goTitle() {
   state = 'title';
@@ -595,7 +616,13 @@ function tick() {
     const st = city.stream(f.x, f.z, 45);
     const need = Math.min(st.total, 9);
     ui.setLoading(true, Math.min(1, st.ready / need));
-    if (st.ready >= need) { state = 'game'; ui.setLoading(false); city.stats(); city.refreshWarnings(); }
+    if (st.ready >= need) {
+      state = 'game'; ui.setLoading(false); city.stats(); city.refreshWarnings();
+      if (city.living.migrated) { // a city from before v1.5.0
+        city.living.migrated = false;
+        ui.alert('◆ YOUR CITY IS ALIVE', 'Citizens now have needs and gangs can take neglected districts · see City life in the goals panel (J)', true);
+      }
+    }
   } else {
     if (!ctx.paused) {
       if (mode === 'build') build.update(dt);
@@ -615,9 +642,10 @@ function tick() {
       const grown = city.tickEconomy(prefs.growth);
       if (grown && mode === 'build' && Math.random() < 0.15) ui.toast('Your district grows upward…', true);
       for (const ev of city.progress.drain()) progressEvent(ev);
+      for (const ev of city.living.drain()) livingEvent(ev);
     }
     statTimer += dt;
-    if (statTimer > 0.25) { statTimer = 0; ui.setStats(city.credits, city.stats(), city.sandbox); ui.setProgress(city.progress, city.sandbox); }
+    if (statTimer > 0.25) { statTimer = 0; ui.setStats(city.credits, city.stats(), city.sandbox); ui.setProgress(city.progress, city.sandbox); ui.setLiving(city.living, city.sandbox); }
     saveTimer += dt;
     if (saveTimer > 20 && city.changed) { saveTimer = 0; saveGame(false); }
 
@@ -704,7 +732,8 @@ function tick() {
   if (inGame && mode === 'drive' && deathT <= 0) combat.vehicleHits(drive.pos, drive.vel.length());
   // random street ambushes while on foot
   if (inGame && mode === 'walk' && wanted.stars === 0 && deathT <= 0 && !gangs.hostileNear(walk.pos)) {
-    ambushT -= dt;
+    // gang-held districts are far more dangerous on foot
+    ambushT -= dt * (city.living.heldAt(Math.floor(walk.pos.x / TILE), Math.floor(walk.pos.z / TILE)) ? 4 : 1);
     if (ambushT <= 0) {
       ambushT = 150 + Math.random() * 180;
       const g = gangs.ambush(walk.pos);
@@ -721,7 +750,7 @@ function tick() {
     }
   } else ui.setWanted(0, 0, false);
   world.update(dt, t, camera, f);
-  landmarks.update(dt, t, city.seed, f);
+  landmarks.update(dt, t, city.seed, f, state === 'game' ? city.living : null);
   // which district are we in, and which way is home
   districtT -= dt;
   if (state === 'game' && districtT <= 0) {
@@ -737,7 +766,8 @@ function tick() {
       const len = Math.hypot(dir.x, dir.z) || 1, fx = dir.x / len, fz = dir.z / len, dx = 6 - pp.x, dz = 6 - pp.z;
       home = { dist: hd, rel: Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz) };
     }
-    ui.setDistrict(d, lastDistrict !== null && lastDistrict !== key && mode !== 'build', home);
+    const rec = city.living.districts.get(d.id);
+    ui.setDistrict(d, lastDistrict !== null && lastDistrict !== key && mode !== 'build', home, rec?.held ? city.living.gangOf(rec) : null);
     lastDistrict = key;
   }
   animateMaterials(t);

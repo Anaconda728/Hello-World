@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { TILE, tileCenter } from './config.js';
 import { Humanoids } from './humanoids.js';
 import { Walker, respawnWalkers } from './traffic.js';
-import { robotIdentity, GANGS, gangMemberName } from './dialogue.js';
-import { vnoise, hash3 } from './rng.js';
+import { robotIdentity, gangMemberName } from './dialogue.js';
+import { gangAt, GANGS } from './crews.js';
+import { hash3 } from './rng.js';
 import { resolveCircle } from './modes/collide.js';
 
 const MAX_ROBOTS = 30, MAX_GANG = 90;
@@ -135,13 +136,15 @@ export class Gangs {
     this.timer = 0;
     this.combat = null; // set by main
     this.onTaunt = null;
+    this.onKill = null;      // (group, member) when you take a crew member down
+    this.onCrewWiped = null; // (group) when an occupying crew is wiped out
     this.nextAmbushId = -1;
     this.cleared = new Map(); // alley id -> time its crew was wiped out
     this.clock = 0;
   }
 
   gangFor(i, j) {
-    return GANGS[Math.floor(vnoise(this.city.seed + 500, i / 40, j / 40) * GANGS.length * 0.999)];
+    return gangAt(this.city.seed, i, j);
   }
   suppressed(x, z) {
     for (const d of this.city.placedDrones) {
@@ -180,12 +183,26 @@ export class Gangs {
       if (!this.city.chunkAt(b.i, b.j)?.meshes.length || this.suppressed(p.x, p.z)) continue;
       this.addGroup(b.id, this.gangFor(b.i, b.j), p.x, p.z, this.makeMembers(b.seed, p.x, p.z, 3 + (b.seed % 4), true), { b });
     }
+    // crews occupying gang-held districts hang out on the streets next to your buildings
+    const living = this.city.living;
+    if (living) for (const r of living.occupied()) {
+      for (let k = 0; k < Math.min(3, r.spots.length); k++) {
+        const id = `occ:${r.id}:${k}`, p = r.spots[k];
+        if (this.groups.has(id) || this.clock - (this.cleared.get(id) ?? -1e9) < 90) continue;
+        if (Math.hypot(p.x - focus.x, p.z - focus.z) > 190) continue;
+        if (!this.city.chunkAt(Math.floor(p.x / TILE), Math.floor(p.z / TILE))?.meshes.length || this.suppressed(p.x, p.z)) continue;
+        const seed = (Math.imul(r.gx + 1013, 7919) ^ Math.imul(r.gz + 7, 104729) ^ (k * 2654435761)) >>> 0;
+        this.addGroup(id, GANGS[r.gang], p.x, p.z, this.makeMembers(seed, p.x, p.z, 3 + (seed % 2), true), { occ: r.id });
+      }
+    }
     for (const [id, g] of [...this.groups]) {
       const far = Math.hypot(g.x - focus.x, g.z - focus.z) > 230;
       const gone = g.b && !this.city.buildings.has(g.b.id);
       const wiped = g.members.every((m) => m.dead > DEAD_TIME * 0.5);
       if (wiped && g.b) this.cleared.set(g.b.id, this.clock);
-      if ((far && !g.hostile) || gone || wiped || (far && g.ambush)) this.groups.delete(id);
+      if (wiped && g.occ) { this.cleared.set(id, this.clock); this.onCrewWiped?.(g); }
+      const freed = g.occ && !living?.isHeld(g.occ) && !g.hostile; // the district was retaken
+      if ((far && !g.hostile) || gone || wiped || freed || (far && g.ambush)) this.groups.delete(id);
     }
   }
 
@@ -225,6 +242,7 @@ export class Gangs {
             for (const o of this.groups.values()) if (o !== g && o.gang === g.gang && Math.hypot(o.x - g.x, o.z - g.z) < 40) this.provoke(o, false);
             if (m.hp <= 0) {
               m.dead = 0;
+              this.onKill?.(g, m);
               this.combat?.dropLoot(m.pos.x, 0, m.pos.z, 20 + Math.floor(Math.random() * 7) * 10);
               return true;
             }
@@ -248,7 +266,9 @@ export class Gangs {
       const dp = player ? Math.hypot(player.x - g.x, player.z - g.z) : 1e9;
       const near = dp < 14;
       // loitering on their turf can start a fight
-      if (player && near && !g.hostile && g.gang.name !== friendlyGang && Math.random() < 0.012 * dt * 4) this.provoke(g);
+      // occupying crews (gang-held districts) open fire as soon as you come close
+      const aggro = g.occ ? dp < 22 && Math.random() < dt * 0.6 : near && Math.random() < 0.012 * dt * 4;
+      if (player && aggro && !g.hostile && g.gang.name !== friendlyGang) this.provoke(g);
       if (g.hostile) {
         g.calm = dp > 70 || !player ? g.calm + dt : 0;
         if (g.calm > 12) { g.hostile = false; g.calm = 0; for (const m of g.members) if (m.dead < 0) { m.pos.set(g.x + (Math.random() - 0.5) * 3, 0, g.z + (Math.random() - 0.5) * 3); } }

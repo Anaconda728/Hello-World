@@ -2,14 +2,9 @@
 // gang chatter. Everything is seeded so a given robot stays the same character.
 import { mulberry32 } from './rng.js';
 import { CORPS } from './city.js';
+import { GANGS } from './crews.js';
 
-export const GANGS = [
-  { name: 'Chrome Jackals', color: [3, 0.35, 2.4], css: '#ff2bd6', boss: 'Mother Jackal', vibe: 'They strip augments off anyone who looks expensive.' },
-  { name: 'Null Saints', color: [0.4, 3, 1.1], css: '#39ff9c', boss: 'Saint Zero', vibe: 'A cult of hackers who believe the net is heaven.' },
-  { name: 'Rust Dogs', color: [3, 1.1, 0.2], css: '#ffa424', boss: 'Old Brakka', vibe: 'Scrap-runners. They sell stolen drone parts by the kilo.' },
-  { name: 'Ghost Wire', color: [0.3, 2.6, 3], css: '#2ef6ff', boss: 'nobody has seen them', vibe: 'Netrunners. You never see them until your bank account is empty.' },
-  { name: 'Red Lotus Syndicate', color: [3, 0.2, 0.3], css: '#ff2848', boss: 'Madame Lin', vibe: 'Old money crime. They own half the noodle bars and all the cops.' },
-];
+export { GANGS };
 
 const NAMES = ['Juno', 'Pip', 'Atlas', 'Mira', 'Sable', 'Echo', 'Rook', 'Nova', 'Bishop', 'Tilde', 'Vesper', 'Cog', 'Halcyon', 'Ember', 'Quill', 'Moth', 'Orrin', 'Lumen', 'Kestrel', 'Static'];
 const ROLES = [

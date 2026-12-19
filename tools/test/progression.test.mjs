@@ -94,13 +94,17 @@ ok('residents lift the city to Block, paying the grant once', () => {
   assert.ok(c.credits - before < 5000); // no second grant
 });
 
-ok('District needs completed contracts as well as residents and income', () => {
+ok('District needs completed contracts and approval as well as residents and income', () => {
   const c = freshCity();
   c.progress.tier = 1;
-  const s = { pop: 2000, jobs: 2000, income: 20, supply: 500, demand: 100, ratio: 1 };
+  const s = { pop: 2000, jobs: 2000, income: 20, supply: 500, demand: 100, ratio: 1, approval: 30 };
   c.progress.checkTier(s);
   assert.equal(c.progress.tier, 1);
   c.progress.completed = 2;
+  c.progress.checkTier(s);
+  assert.equal(c.progress.tier, 1, 'approval 30% is below District\'s 40%');
+  assert.equal(c.progress.requirements(s).find((r) => r.key === 'approval').done, false);
+  s.approval = 45;
   c.progress.checkTier(s);
   assert.equal(c.progress.tier, 2);
 });
